@@ -5,6 +5,7 @@ import { ArrowRight, AudioLines, Globe2, Target } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Loading, Problem } from "@/components/common/status";
+import { languagePreference, preferenceKeys, usePreference } from "@/design-system/preferences";
 import { api, describeError, Language, languages, post, Scenario, Session } from "@/lib/api/client";
 
 function Setup() {
@@ -12,8 +13,12 @@ function Setup() {
   const params = useSearchParams();
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: () => api<Scenario[]>("/scenarios") });
   const [selected, setSelected] = useState("");
-  const [practice, setPractice] = useState<Language>("en-IN");
-  const [coaching, setCoaching] = useState<Language>("ta-IN");
+  const [practiceChoice, setPractice] = useState<Language>();
+  const defaultPractice = usePreference(preferenceKeys.practice, "en-IN");
+  const practice = practiceChoice ?? languagePreference(defaultPractice, "en-IN");
+  const [coachingChoice, setCoaching] = useState<Language>();
+  const defaultCoaching = usePreference(preferenceKeys.coaching, "ta-IN");
+  const coaching = coachingChoice ?? languagePreference(defaultCoaching, "ta-IN");
   const scenario = scenarios.data?.find(item => item.id === (selected || params.get("scenario"))) ?? scenarios.data?.[0];
   const start = useMutation({
     mutationFn: () => post<Session>("/sessions", {
@@ -22,7 +27,7 @@ function Setup() {
     onSuccess: session => router.push(`/studio/${session.id}`),
   });
   return <>
-    <div className="page-heading"><p className="eyebrow"><Target size={16} /> Session setup</p><h1>Make practice yours.</h1><p>Choose a challenge and your languages. Your first interview establishes your baseline.</p></div>
+    <div className="page-heading"><p className="eyebrow"><Target size={16} /> Session setup</p><h1>Make practice yours.</h1><p>Choose a challenge and set separate practice and coaching languages.</p></div>
     {scenarios.isPending && <Loading label="Finding practice scenarios…" />}
     {scenarios.isError && <><Problem message={describeError(scenarios.error)} /><button className="button quiet" onClick={() => scenarios.refetch()}>Try again</button></>}
     {scenarios.data?.length === 0 && <Problem message="There are no practice scenarios available." />}
@@ -35,6 +40,7 @@ function Setup() {
       <section className="panel stack"><div className="section-title"><Globe2 size={21} /><div><h2>Languages</h2><p>Set the interview and coaching languages independently.</p></div></div>
         <label>Practice language<select value={practice} onChange={event => setPractice(event.target.value as Language)}>{Object.entries(languages).map(([code, label]) => <option value={code} key={code}>{label}</option>)}</select></label>
         <label>Coaching language<select value={coaching} onChange={event => setCoaching(event.target.value as Language)}>{Object.entries(languages).map(([code, label]) => <option value={code} key={code}>{label}</option>)}</select></label>
+        <div className="setup-preview" key={scenario.id}><h3>{scenario.title}</h3><p>{scenario.persona} · {scenario.difficulty}</p><ul className="objective-list">{scenario.objectives.map(objective => <li key={objective}>{objective}</li>)}</ul></div>
         <button className="button primary" disabled={start.isPending}>{start.isPending ? "Opening studio…" : "Open simulation studio"}<ArrowRight size={17} /></button>
         {start.isError && <Problem message={describeError(start.error)} />}
       </section>

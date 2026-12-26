@@ -1,3 +1,3 @@
 # Motion guidelines
 
-Use motion to indicate microphone input, playback, busy states and actual progress. The recording waveform reads an audio analyzer. Keep focus visible and support reduced-motion settings. Keep the same actions available to keyboard and text users.
+See [MOTION_SYSTEM.md](MOTION_SYSTEM.md) for the current motion system and [PAGE_TRANSITION_MATRIX.md](PAGE_TRANSITION_MATRIX.md) for route transitions. Voice motion uses measured microphone or playback amplitude. Device and in-app reduced-motion preferences suppress decorative transitions.

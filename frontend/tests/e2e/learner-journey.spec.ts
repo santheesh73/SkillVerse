@@ -52,3 +52,21 @@ test("mobile navigation and theme stay usable at 375px", async ({ page }) => {
   await expect(nav.getByRole("link", { name: "Practice" })).toHaveAttribute("aria-current", "page");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("Atlas and preferences feed the existing simulation setup", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByLabel("Practice language").selectOption("ta-IN");
+  await page.getByLabel("Motion").selectOption("reduced");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await page.getByRole("link", { name: "Explore skills" }).click();
+  await page.getByRole("link", { name: /Negotiation Lab/ }).click();
+  await expect(page.getByRole("heading", { name: "Negotiation Lab" })).toBeVisible();
+  await page.getByRole("link", { name: "Set up simulation" }).click();
+  await expect(page.getByLabel("Practice language")).toHaveValue("ta-IN");
+  await expect(page.getByRole("radio", { checked: true })).toHaveAccessibleName(/Supplier renewal/i);
+  await page.getByRole("link", { name: "Skill graph" }).click();
+  await expect(page.getByRole("heading", { name: "Competency relationships" })).toBeVisible();
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.getByText("Competency list", { exact: true }).click();
+  await expect(page.locator(".graph-nodes button").first()).toBeVisible();
+});

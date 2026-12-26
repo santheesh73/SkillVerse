@@ -1,3 +1,3 @@
-# Design system
+# Design system overview
 
-SkillVerse uses Segoe UI with system fallbacks, indigo controls and a teal status accent. The dark and light palettes, panel surfaces, borders and typography are defined in frontend/src/app/globals.css. Panels use an 18 px radius and primary controls have a minimum 44 px target. Navigation collapses for small screens. The focused states and reduced-motion rules are shared across the app.
+The current design system is documented in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). See [CREATIVE_DIRECTION.md](CREATIVE_DIRECTION.md) for the orbital art direction and [PAGE_DESIGN_SPECIFICATIONS.md](PAGE_DESIGN_SPECIFICATIONS.md) for the route-by-route design.

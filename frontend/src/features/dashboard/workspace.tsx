@@ -5,6 +5,7 @@ import { ArrowRight, AudioLines, BookOpen, GitFork, Goal, Map, Trash2 } from "lu
 import Link from "next/link";
 import { useState } from "react";
 import { Loading, Problem, Score } from "@/components/common/status";
+import { Constellation } from "@/features/skill-graph/constellation";
 import { api, describeError, languages, Mastery, Plan, Session } from "@/lib/api/client";
 
 function useHistory() {
@@ -54,6 +55,7 @@ export function History() {
   const history = useHistory();
   const client = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState("all");
   const remove = useMutation({
     mutationFn: (id: string) => api<void>(`/sessions/${id}`, { method: "DELETE" }),
     onSuccess: (_, id) => {
@@ -67,9 +69,10 @@ export function History() {
   });
   return <><div className="page-heading compact"><p className="eyebrow"><BookOpen size={17} /> Practice history</p><h1>Your simulations.</h1><p>Resume a conversation or revisit your assessment.</p></div>
     <section className="panel stack">
+      <label>Filter sessions<select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All sessions</option><option value="completed">Completed</option><option value="active">In progress</option><option value="evaluating">Evaluation pending</option></select></label>
       {history.isPending && <Loading />}
       {history.error && <Problem message={describeError(history.error)} />}
-      {history.data && <SessionList items={history.data} remove={id => { remove.reset(); setSelected(id); }} />}
+      {history.data && <SessionList items={history.data.filter(session => filter === "all" || session.status === filter)} remove={id => { remove.reset(); setSelected(id); }} />}
       {selected && <div className="coaching-example stack"><h2>Delete selected simulation?</h2><p>This removes its saved transcript and assessment.</p><div className="actions"><button type="button" className="button quiet" disabled={remove.isPending} onClick={() => setSelected(null)}>Cancel</button><button type="button" className="button danger" disabled={remove.isPending} onClick={() => remove.mutate(selected)}>{remove.isPending ? "Deleting…" : "Delete simulation"}</button></div>{remove.error && <Problem message={describeError(remove.error)} />}</div>}
     </section>
   </>;
@@ -83,9 +86,9 @@ export function SkillGraph() {
     {mastery.isPending && <Loading />}
     {mastery.error && <Problem message={describeError(mastery.error)} />}
     {mastery.data && <div className="report-grid">
-      <section className="panel graph"><h2>Competency relationships</h2><div className="graph-nodes">{mastery.data.map(node => <button type="button" key={node.id} className="graph-node" aria-pressed={node.id === current?.id} onClick={() => setSelected(node.id)}>
+      <section className="panel graph"><h2>Competency relationships</h2>{mastery.data.length > 0 && <Constellation nodes={mastery.data} selected={current?.id} onSelect={setSelected} />}<details><summary>Competency list</summary><div className="graph-nodes">{mastery.data.map(node => <button type="button" key={node.id} className="graph-node" aria-pressed={node.id === current?.id} onClick={() => setSelected(node.id)}>
         <GitFork size={16} /><span><strong>{node.title}</strong><small>{node.prerequisites?.length ? `Builds on ${node.prerequisites.map(id => mastery.data.find(item => item.id === id)?.title ?? id).join(", ")}` : "Foundational competency"}</small></span>{node.score != null && <b>{Number(node.score.toFixed(1))}</b>}
-      </button>)}</div>{!mastery.data.length && <p>Competencies will appear when they’re available.</p>}</section>
+      </button>)}</div></details>{!mastery.data.length && <p>Competencies will appear when they’re available.</p>}</section>
       {current && <aside className="panel stack"><h2>{current.title}</h2><Score value={current.score} /><p>{current.attempts} assessed {current.attempts === 1 ? "attempt" : "attempts"}</p><Link className="button quiet" href="/roadmap">Find practice opportunities <ArrowRight size={16} /></Link></aside>}
     </div>}
   </>;
@@ -93,5 +96,5 @@ export function SkillGraph() {
 
 export function Roadmap() {
   const plan = usePlan();
-  return <><div className="page-heading compact"><p className="eyebrow"><Map size={17} /> Learning roadmap</p><h1>Your next step.</h1><p>Your recommendation uses the evidence from your completed simulations.</p></div>{plan.isPending && <Loading />}{plan.error && <Problem message={describeError(plan.error)} />}{plan.data && <div className="report-grid"><Recommendation plan={plan.data} /><aside className="panel stack"><h2>Track your competencies</h2><p>Look at your assessed skills alongside the foundations they depend on.</p><Link className="button quiet" href="/skill-graph">Open skill graph <ArrowRight size={16} /></Link></aside></div>}</>;
+  return <><div className="page-heading compact"><p className="eyebrow"><Map size={17} /> Learning roadmap</p><h1>Your next step.</h1><p>Your recommendation uses the evidence from your completed simulations.</p></div>{plan.isPending && <Loading />}{plan.error && <Problem message={describeError(plan.error)} />}{plan.data && <div className="report-grid roadmap-route"><Recommendation plan={plan.data} /><aside className="panel stack"><h2>Track your competencies</h2><p>Look at your assessed skills alongside the foundations they depend on.</p><Link className="button quiet" href="/skill-graph">Open skill graph <ArrowRight size={16} /></Link></aside></div>}</>;
 }

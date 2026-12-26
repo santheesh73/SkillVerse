@@ -92,7 +92,18 @@ for (const language of ["en-IN", "ta-IN"]) {
       console.log(`${language} stop-to-playback: ${Math.round(ms)} ms`);
     }
 
+    const evaluationResponse = () => page.waitForResponse(response =>
+      /\/sessions\/[^/]+\/complete$/.test(response.url()) && response.request().method() === "POST");
+    const firstEvaluation = evaluationResponse();
     await page.getByRole("button", { name: "Finish and get feedback" }).click();
+    const evaluation = await firstEvaluation;
+    if (evaluation.status() === 502) {
+      const recovery = evaluationResponse();
+      await page.getByRole("button", { name: "Retry evaluation" }).click();
+      expect((await recovery).ok()).toBe(true);
+    } else {
+      expect(evaluation.ok()).toBe(true);
+    }
     await expect(page.getByRole("heading", { name: "Overall assessment" })).toBeVisible({ timeout: 45000 });
     const playback = await page.evaluate(() => window.skillversePlaybackCount ?? 0);
     await page.getByRole("button", { name: "Listen to coaching" }).click();

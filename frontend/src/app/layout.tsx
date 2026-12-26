@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/space-grotesk";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/noto-sans-tamil";
 import "./globals.css";
+import "../design-system/experience.css";
 import Providers from "./providers";
 
 export const metadata: Metadata = {

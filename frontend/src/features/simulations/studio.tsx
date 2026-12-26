@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Loading, Problem } from "@/components/common/status";
 import { answerForm, api, describeError, health, languages, post, Report, Session, SpeechResult, TurnResult } from "@/lib/api/client";
+import { preferenceKeys, usePreference } from "@/design-system/preferences";
 import { Answer, AnswerInput } from "@/features/voice/answer-input";
 import { usePlayback } from "@/features/voice/use-voice";
 
@@ -19,7 +20,9 @@ export default function Studio({ sessionId, focusTurn }: { sessionId: string; fo
   const scroll = useRef<HTMLDivElement>(null);
   const [warning, setWarning] = useState("");
   const [latestAudio, setLatestAudio] = useState<string | null>(null);
-  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [playbackOverride, setAutoSpeak] = useState<boolean>();
+  const defaultPlayback = usePreference(preferenceKeys.playback, "on");
+  const autoSpeak = playbackOverride ?? defaultPlayback === "on";
   const path = `/sessions/${sessionId}`;
   const sessionKey = ["session", sessionId];
   const session = useQuery({ queryKey: sessionKey, queryFn: () => api<Session>(path) });
@@ -78,10 +81,11 @@ export default function Studio({ sessionId, focusTurn }: { sessionId: string; fo
     <Link className="back-link" href="/history"><ArrowLeft size={15} /> Practice history</Link>
     <div className="page-heading compact"><p className="eyebrow">Simulation studio</p><h1>{data.title}</h1><p>{languages[data.practice_language]} practice · {languages[data.coaching_language]} coaching</p></div>
     <div className="studio-grid">
-      <article className="panel studio">
+      <article className="panel studio" data-evaluating={complete.isPending}>
         <div className="studio-character">
-          <span className={`character-icon ${playback.speaking ? "speaking" : ""}`}><AudioLines size={28} /></span>
+          <span className={`character-icon ${playback.speaking ? "speaking" : ""}`}><AudioLines size={31} /></span>
           <div><h2>{data.persona}</h2><p>{data.persona_title || "AI interviewer"}</p></div>
+          {playback.levels.length > 0 && <div className="playback-spectrum" aria-hidden="true">{playback.levels.map((level, index) => <i key={index} style={{ height: `${Math.max(4, level * 100)}%` }} />)}</div>}
           {live && <button className="icon-button" type="button" aria-label={autoSpeak ? "Mute automatic playback" : "Enable automatic playback"} onClick={() => {
             setAutoSpeak(!autoSpeak); if (autoSpeak) playback.stop();
           }}>{autoSpeak ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>}

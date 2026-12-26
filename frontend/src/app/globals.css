@@ -1,3 +1,4 @@
+@layer base {
 :root {
   color-scheme: dark;
   --bg: #101117;
@@ -229,4 +230,5 @@ blockquote svg { margin-top: 4px; color: var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
 }

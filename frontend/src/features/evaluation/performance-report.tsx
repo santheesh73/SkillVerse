@@ -30,6 +30,7 @@ export default function PerformanceReport({ sessionId }: { sessionId: string }) 
       <div className="stack">
         <section className="panel report-overall"><div><h2>Overall assessment</h2><p>{report.data.source === "demo-rules" ? "Simulated assessment · Local demo" : `Interview rubric ${report.data.rubric_version}`}</p>{report.data.overall == null && <p>More evidence is needed for an overall score.</p>}</div><div><Score value={report.data.overall} />{report.data.overall != null && <span> / 100</span>}</div></section>
         {report.data.competencies.map(item => <article key={item.id} className="panel competency stack">
+          {item.score != null && <progress value={item.score} max={100} aria-label={`${item.title} score`} />}
           <div className="panel-heading"><h2>{item.title}</h2>{item.score == null ? <span className="tag">Unassessed</span> : <span className="tag">{item.score} / 100</span>}</div>
           {item.evidence.map((evidence, index) => <blockquote key={`${evidence.turn_id}-${index}`}><Quote size={15} /><div><p>{evidence.quote}</p><Link className="evidence-link" href={`/studio/${sessionId}?turn=${encodeURIComponent(evidence.turn_id)}`}>View in transcript</Link></div></blockquote>)}
           {item.feedback && <p lang={session.data?.coaching_language === "ta-IN" ? "ta" : "en"}>{item.feedback}</p>}

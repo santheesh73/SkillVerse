@@ -179,6 +179,8 @@ export function useVoice(onCapture: (audio: Blob) => void) {
 export function usePlayback() {
   const current = useRef<HTMLAudioElement | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [levels, setLevels] = useState<number[]>([]);
+  const frame = useRef<number>(0);
   const [issue, setIssue] = useState("");
   const stop = useCallback(() => {
     const audio = current.current;
@@ -187,9 +189,12 @@ export function usePlayback() {
       audio.pause();
       audio.removeAttribute("src");
     }
+    cancelAnimationFrame(frame.current);
+    setLevels([]);
     setSpeaking(false);
   }, []);
   useEffect(() => () => {
+    cancelAnimationFrame(frame.current);
     current.current?.pause();
     current.current = null;
   }, []);
@@ -207,7 +212,39 @@ export function usePlayback() {
     audio.onended = end;
     audio.onerror = fail;
     setSpeaking(true);
-    void audio.play().catch(fail);
+    void audio.play().then(async () => {
+      if (current.current !== audio || !url.startsWith("data:audio/wav;base64,")) return;
+      const decoder = new AudioContext();
+      try {
+        const encoded = url.slice(url.indexOf(",") + 1);
+        const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+        const buffer = await decoder.decodeAudioData(bytes.buffer);
+        const samples = buffer.getChannelData(0);
+        let lastUpdate = 0;
+        function read(time: number) {
+          if (current.current !== audio || audio.ended || audio.paused) return;
+          if (time - lastUpdate >= 55) {
+            lastUpdate = time;
+            const offset = Math.floor(audio.currentTime * buffer.sampleRate);
+            setLevels(Array.from({ length: 19 }, (_, band) => {
+              const start = offset + (band - 9) * 144;
+              let power = 0;
+              for (let index = 0; index < 144; index += 8) {
+                const sample = samples[start + index] ?? 0;
+                power += sample * sample;
+              }
+              return Math.min(1, Math.sqrt(power / 18) * 3);
+            }));
+          }
+          frame.current = requestAnimationFrame(read);
+        }
+        read(performance.now());
+      } finally {
+        await decoder.close();
+      }
+    }, fail).catch(() => {
+      // Playback remains available when visualization decoding fails.
+    });
   }
-  return { play, stop, speaking, issue };
+  return { play, stop, speaking, issue, levels };
 }
