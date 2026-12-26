@@ -4,7 +4,7 @@
 **Team** · [Enter the Luma-registered team name and participant names]
 **Live app** · https://web-production-5a1bf217.up.railway.app
 **Public source** · https://github.com/santheesh73/SkillVerse
-**Demo video** · [Add the verified demo link]
+**Demo video** · https://github.com/santheesh73/SkillVerse/releases/download/hackathon-demo/SkillVerse-Hackathon-Demo.mp4
 
 ## What problem does it solve?
 
@@ -28,4 +28,4 @@ The public Railway deployment passed complete browser tests in both languages us
 
 ## Submission checklist
 
-Add the registered participants and final demo link, then copy the draft into the final form linked by the organizers in Discord. The leaderboard update form tracks build progress separately.
+Add the registered participants, then copy the draft into the final form linked by the organizers in Discord. The leaderboard update form tracks build progress separately.
