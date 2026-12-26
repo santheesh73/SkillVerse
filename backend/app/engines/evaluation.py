@@ -10,6 +10,21 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .adaptive_simulation import TextProvider, Turn, TurnInput, normalize_turns
 from .skill_pack import Language, Scenario, Score, SkillPack
 
+_MIN_LIVE_COVERAGE_PERCENT = 50
+_TAMIL_LETTER = re.compile(r"[அ-ஹ]")
+_LATIN_LETTER = re.compile(r"[A-Za-z]")
+_INSUFFICIENT_EVIDENCE: dict[Language, str] = {
+    "en-IN": "There is not enough verified evidence to score this competency.",
+    "ta-IN": "இந்தத் திறனை மதிப்பிடப் போதுமான சரிபார்க்கப்பட்ட ஆதாரம் இல்லை.",
+}
+
+
+def _matches_language(text: str, language: Language) -> bool:
+    """Check script compatibility while allowing Tamil coaching with English terms."""
+    if language == "ta-IN":
+        return bool(_TAMIL_LETTER.search(text))
+    return bool(_LATIN_LETTER.search(text)) and not _TAMIL_LETTER.search(text)
+
 
 class Evidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -57,11 +72,37 @@ class SarvamJudgment(BaseModel):
     feedback: str = Field(min_length=1, max_length=1100)
     example: str = Field(max_length=1100)
 
-    def to_judgment(self) -> ProviderJudgment:
+    def to_judgment(
+        self,
+        turn_ids: dict[str, str],
+        language: Language,
+        *,
+        allow_abstention: bool,
+    ) -> ProviderJudgment:
+        if self.turn_id and self.turn_id not in turn_ids:
+            raise ValueError(
+                "Evaluation evidence does not match a learner turn verbatim"
+            )
+        if (
+            allow_abstention
+            and self.score is not None
+            and not self.turn_id
+            and not self.quote
+        ):
+            return ProviderJudgment(
+                id=self.id,
+                score=None,
+                evidence=None,
+                evidence_quality=None,
+                feedback=_INSUFFICIENT_EVIDENCE[language],
+                example="",
+            )
         return ProviderJudgment(
             id=self.id,
             score=self.score,
-            evidence=Evidence(turn_id=self.turn_id, quote=self.quote)
+            evidence=Evidence(
+                turn_id=turn_ids.get(self.turn_id, self.turn_id), quote=self.quote
+            )
             if self.turn_id or self.quote
             else None,
             evidence_quality=None
@@ -182,6 +223,7 @@ async def assess(
         raise ValueError("Unsupported coaching language")
     if target_id is not None and target_id not in scenario.competency_ids:
         raise ValueError("Retry competency is not part of the scenario")
+    example_language = practice_language or coaching_language
     transcript = normalize_turns(turns)
     contexts = _turn_context(transcript)
     ids = [target_id] if target_id is not None else scenario.competency_ids
@@ -194,13 +236,16 @@ async def assess(
             coaching_language,
             False,
             is_replay_followup,
+            example_language,
         )
 
     system = (
         f"{pack.prompts.evaluation}\n"
         f"Scenario: {scenario.title}. Rubric: {pack.rubric.version}. "
         f"Coaching language: {coaching_language}. "
-        f"Practice language: {practice_language or 'unspecified'}. "
+        f"Practice language: {example_language}. "
+        "Write feedback in the coaching language, using Tamil script for Tamil. "
+        "Write the hypothetical revised answer in the practice language even if it differs from the coaching language. "
         f"Assessment scope: {'a single replay' if target_id else 'the full interview'}. "
         "For active listening, use turns marked follow_up=true. "
         "Return one competency judgment per supplied rubric ID. "
@@ -249,9 +294,9 @@ async def assess(
             payload = SarvamAssessment.model_validate_json(response)
             assessment = ProviderAssessment(
                 competencies=[
-                    item.model_copy(
-                        update={"turn_id": turn_ids.get(item.turn_id, item.turn_id)}
-                    ).to_judgment()
+                    item.to_judgment(
+                        turn_ids, coaching_language, allow_abstention=bool(attempt)
+                    )
                     for item in payload.competencies
                 ]
             )
@@ -263,6 +308,7 @@ async def assess(
                 coaching_language,
                 True,
                 is_replay_followup,
+                example_language,
             )
         except ValueError:
             if attempt:
@@ -278,6 +324,7 @@ def _build_report(
     language: Language,
     live: bool,
     is_replay_followup: bool,
+    example_language: Language,
 ) -> Report:
     judgments = {result.id: result for result in assessment.competencies}
     if len(judgments) != len(assessment.competencies) or set(judgments) != set(
@@ -286,7 +333,7 @@ def _build_report(
         raise ValueError("Evaluation must contain exactly the requested competencies")
 
     results: list[CompetencyResult] = []
-    eligible_retries: list[RetryTarget] = []
+    eligible_retries: list[tuple[bool, RetryTarget]] = []
     weighted_total = weight_sum = 0
     for competency_id in competency_ids:
         judgment = judgments[competency_id]
@@ -313,15 +360,28 @@ def _build_report(
             weight_sum += criteria.weight
             if judgment.score < 100:
                 eligible_retries.append(
-                    RetryTarget(
-                        competency_id=competency_id,
-                        prompt=question.text,
-                        original=learner.text,
-                        score=judgment.score,
-                        exercise=criteria.exercise[language],
-                        is_followup=is_followup,
+                    (
+                        judgment.evidence_quality != "strong",
+                        RetryTarget(
+                            competency_id=competency_id,
+                            prompt=question.text,
+                            original=learner.text,
+                            score=judgment.score,
+                            exercise=criteria.exercise[language],
+                            is_followup=is_followup or is_replay_followup,
+                        ),
                     )
                 )
+        feedback = judgment.feedback.strip()
+        if not _matches_language(feedback, language):
+            feedback = (
+                criteria.coaching[language]
+                if evidence
+                else _INSUFFICIENT_EVIDENCE[language]
+            )
+        example = judgment.example.strip() if evidence else ""
+        if example and not _matches_language(example, example_language):
+            example = criteria.example.get(example_language, criteria.example[language])
         results.append(
             CompetencyResult(
                 id=competency_id,
@@ -329,21 +389,31 @@ def _build_report(
                 score=judgment.score,
                 evidence=[evidence] if evidence else [],
                 evidence_quality=judgment.evidence_quality,
-                feedback=judgment.feedback,
-                example=judgment.example,
+                feedback=feedback,
+                example=example,
                 exercise=criteria.exercise[language],
                 rubric_version=pack.rubric.version,
             )
         )
     retry = min(
         eligible_retries,
-        key=lambda item: (item.score, -pack.rubric.criteria[item.competency_id].weight),
+        key=lambda item: (
+            item[0],
+            item[1].score,
+            -pack.rubric.criteria[item[1].competency_id].weight,
+        ),
         default=None,
     )
+    requested_weight = sum(pack.rubric.criteria[key].weight for key in competency_ids)
+    sufficient_coverage = (
+        not live or 100 * weight_sum >= _MIN_LIVE_COVERAGE_PERCENT * requested_weight
+    )
     return Report(
-        overall=round(weighted_total / weight_sum) if weight_sum else None,
+        overall=round(weighted_total / weight_sum)
+        if weight_sum and sufficient_coverage
+        else None,
         competencies=results,
-        retry=retry,
+        retry=retry[1] if retry else None,
         rubric_version=pack.rubric.version,
         source="sarvam" if live else "demo-rules",
     )

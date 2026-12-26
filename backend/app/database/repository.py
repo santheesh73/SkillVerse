@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from sqlalchemy import (
     JSON,
@@ -12,6 +12,7 @@ from sqlalchemy import (
     select,
     update,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -132,3 +133,30 @@ class Repository:
                 )
             )
             return result.rowcount == 1
+
+    @staticmethod
+    def profile_key(owner: str) -> str:
+        return str(uuid5(NAMESPACE_URL, f"skillverse:profile:{owner}"))
+
+    def profile(self, owner: str) -> dict:
+        current = self.get(owner, "profile", self.profile_key(owner))
+        return current[1] if current else {}
+
+    def patch_profile(self, owner: str, patch: dict) -> dict | None:
+        key = self.profile_key(owner)
+        for _ in range(3):
+            current = self.get(owner, "profile", key)
+            if current:
+                revision, payload = current
+                updated = payload | patch
+                if self.save(owner, "profile", key, revision, updated):
+                    return updated
+            else:
+                try:
+                    self.create(owner, "profile", key, patch)
+                except IntegrityError:
+                    if self.get(owner, "profile", key) is None:
+                        raise
+                else:
+                    return patch
+        return None

@@ -27,7 +27,10 @@ from sqlalchemy import text
 
 from app.api.contracts import (
     DemoAccess,
+    EvaluationStatus,
     HealthView,
+    LearnerProfile,
+    ProfilePatch,
     ReplayStart,
     ReplayView,
     ScenarioView,
@@ -44,8 +47,10 @@ from app.database.repository import Base, Repository
 from app.engines.evaluation import Report
 from app.engines.learning_planner import Plan
 from app.engines.mastery import MasteryRow
+from app.engines.progression import MasteryHistory, SkillGraph
 from app.engines.skill_pack import Competency, load_skill_packs
 from app.integrations.sarvam import SarvamClient, SarvamError
+from app.services.jobs import running
 from app.services.learning import LearningService
 from app.settings import Settings
 
@@ -100,7 +105,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.allowed_origins.split(","),
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -145,6 +150,19 @@ def create_app(config: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(SarvamError)
     async def provider_error(_request: Request, error: SarvamError):
+        if error.kind == "no_speech":
+            return JSONResponse(
+                {"detail": "No usable speech detected. Try again or type your reply."},
+                status_code=422,
+            )
+        if error.kind == "rate_limit":
+            return JSONResponse(
+                {"detail": "Sarvam is busy. Try again shortly."},
+                status_code=503,
+                headers={"Retry-After": str(error.retry_after_seconds)}
+                if error.retry_after_seconds is not None
+                else None,
+            )
         if error.status_code == 402:
             return JSONResponse(
                 {"detail": "Sarvam credits are exhausted."}, status_code=503
@@ -213,7 +231,18 @@ def create_app(config: Settings | None = None) -> FastAPI:
 
     @app.get(API + "/me")
     async def me(identity: str = Depends(owner)):
-        return {"id": identity}
+        return {
+            "id": identity,
+            "profile": LearnerProfile.model_validate(db.profile(identity)),
+        }
+
+    @app.patch(API + "/me/profile", response_model=LearnerProfile)
+    @app.post(API + "/onboarding", response_model=LearnerProfile)
+    def save_profile(body: ProfilePatch, identity: str = Depends(owner)):
+        updated = db.patch_profile(identity, body.model_dump(exclude_none=True))
+        if updated is None:
+            raise HTTPException(409, "Your profile changed. Retry the update.")
+        return updated
 
     @app.get(API + "/skills", response_model=list[SkillView])
     def skills(learning: LearningService = Depends(service)):
@@ -347,7 +376,11 @@ def create_app(config: Settings | None = None) -> FastAPI:
         record = learning.get(identity, key)[1]
         if request_id in record["requests"]:
             return TurnResult(session=record["session"])
-        transcript = await transcribe(identity, key, audio, learning)
+        transcript = learning.check_voice_turn(record, request_id)
+        if transcript is None:
+            transcript = await transcribe(identity, key, audio, learning)
+        else:
+            limit("provider", identity, 15)
         return await learning.send_turn(identity, key, transcript, request_id)
 
     @app.post(API + "/sessions/{key}/complete", response_model=Report)
@@ -372,6 +405,24 @@ def create_app(config: Settings | None = None) -> FastAPI:
                 409, "Assessment is pending. Complete the session to continue."
             )
         return report
+
+    @app.get(API + "/sessions/{key}/evaluation/status", response_model=EvaluationStatus)
+    def evaluation_status(
+        key: str,
+        identity: str = Depends(owner),
+        learning: LearningService = Depends(service),
+    ):
+        record = learning.get(identity, key)[1]
+        job = record.get("evaluation_job")
+        if record["report"]:
+            state = "completed"
+        elif job and running(job):
+            state = "running"
+        elif job:
+            state = "retryable_failure"
+        else:
+            state = "pending"
+        return {"state": state, "attempts": job["attempts"] if job else 0}
 
     @app.post(API + "/sessions/{key}/speech", response_model=SpeechResult)
     async def speech(
@@ -461,6 +512,22 @@ def create_app(config: Settings | None = None) -> FastAPI:
         identity: str = Depends(owner), learning: LearningService = Depends(service)
     ):
         return learning.progression(identity)[0]
+
+    @app.get(API + "/mastery/history", response_model=MasteryHistory)
+    def mastery_history(
+        skill_id: str | None = None,
+        identity: str = Depends(owner),
+        learning: LearningService = Depends(service),
+    ):
+        return learning.mastery_history(identity, skill_id)
+
+    @app.get(API + "/skill-graph", response_model=SkillGraph)
+    def skill_graph(
+        skill_id: str | None = None,
+        identity: str = Depends(owner),
+        learning: LearningService = Depends(service),
+    ):
+        return learning.skill_graph(identity, skill_id)
 
     @app.get(API + "/learning-plan", response_model=Plan)
     def learning_plan(

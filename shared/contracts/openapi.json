@@ -95,6 +95,106 @@
         }
       }
     },
+    "/api/v1/onboarding": {
+      "post": {
+        "summary": "Save Profile",
+        "operationId": "save_profile_api_v1_onboarding_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/profile": {
+      "patch": {
+        "summary": "Save Profile",
+        "operationId": "save_profile_api_v1_me_profile_patch",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/skills": {
       "get": {
         "summary": "Skills",
@@ -718,6 +818,55 @@
         }
       }
     },
+    "/api/v1/sessions/{key}/evaluation/status": {
+      "get": {
+        "summary": "Evaluation Status",
+        "operationId": "evaluation_status_api_v1_sessions__key__evaluation_status_get",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sessions/{key}/speech": {
       "post": {
         "summary": "Speech",
@@ -1038,6 +1187,118 @@
         }
       }
     },
+    "/api/v1/mastery/history": {
+      "get": {
+        "summary": "Mastery History",
+        "operationId": "mastery_history_api_v1_mastery_history_get",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Skill Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasteryHistory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skill-graph": {
+      "get": {
+        "summary": "Skill Graph",
+        "operationId": "skill_graph_api_v1_skill_graph_get",
+        "parameters": [
+          {
+            "name": "skill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Skill Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillGraph"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/learning-plan": {
       "get": {
         "summary": "Learning Plan",
@@ -1160,6 +1421,69 @@
         ],
         "title": "Competency"
       },
+      "CompetencyNode": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "mastery": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mastery"
+          },
+          "assessment_count": {
+            "type": "integer",
+            "title": "Assessment Count"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unassessed",
+              "developing",
+              "demonstrated"
+            ],
+            "title": "Status"
+          },
+          "prerequisites_ready": {
+            "type": "boolean",
+            "title": "Prerequisites Ready"
+          },
+          "scenario_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scenario Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "description",
+          "mastery",
+          "assessment_count",
+          "status",
+          "prerequisites_ready",
+          "scenario_ids"
+        ],
+        "title": "CompetencyNode"
+      },
       "CompetencyResult": {
         "properties": {
           "id": {
@@ -1254,6 +1578,30 @@
         ],
         "title": "DemoAccess"
       },
+      "EvaluationStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "retryable_failure",
+              "completed"
+            ],
+            "title": "State"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "attempts"
+        ],
+        "title": "EvaluationStatus"
+      },
       "Evidence": {
         "properties": {
           "turn_id": {
@@ -1311,6 +1659,167 @@
           "mode"
         ],
         "title": "HealthView"
+      },
+      "LearnerProfile": {
+        "properties": {
+          "goal": {
+            "type": "string",
+            "title": "Goal",
+            "default": ""
+          },
+          "practice_language": {
+            "type": "string",
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ],
+            "title": "Practice Language",
+            "default": "en-IN"
+          },
+          "coaching_language": {
+            "type": "string",
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ],
+            "title": "Coaching Language",
+            "default": "ta-IN"
+          }
+        },
+        "type": "object",
+        "title": "LearnerProfile"
+      },
+      "MasteryEvent": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "scenario_id": {
+            "type": "string",
+            "title": "Scenario Id"
+          },
+          "competency_id": {
+            "type": "string",
+            "title": "Competency Id"
+          },
+          "skill_pack_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Pack Version"
+          },
+          "rubric_version": {
+            "type": "string",
+            "title": "Rubric Version"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "evaluated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated At"
+          },
+          "evidence_turn_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Turn Ids"
+          },
+          "input_score": {
+            "type": "integer",
+            "title": "Input Score"
+          },
+          "previous_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Score"
+          },
+          "new_score": {
+            "type": "number",
+            "title": "New Score"
+          },
+          "effective_weight": {
+            "type": "number",
+            "title": "Effective Weight"
+          },
+          "assessment_count": {
+            "type": "integer",
+            "title": "Assessment Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "scenario_id",
+          "competency_id",
+          "skill_pack_version",
+          "rubric_version",
+          "policy_version",
+          "evaluated_at",
+          "evidence_turn_ids",
+          "input_score",
+          "previous_score",
+          "new_score",
+          "effective_weight",
+          "assessment_count"
+        ],
+        "title": "MasteryEvent"
+      },
+      "MasteryHistory": {
+        "properties": {
+          "skill_id": {
+            "type": "string",
+            "title": "Skill Id"
+          },
+          "rubric_version": {
+            "type": "string",
+            "title": "Rubric Version"
+          },
+          "mastery": {
+            "items": {
+              "$ref": "#/components/schemas/MasteryRow"
+            },
+            "type": "array",
+            "title": "Mastery"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/MasteryEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill_id",
+          "rubric_version",
+          "mastery",
+          "events"
+        ],
+        "title": "MasteryHistory"
       },
       "MasteryRow": {
         "properties": {
@@ -1388,6 +1897,72 @@
           "difficulty"
         ],
         "title": "Plan"
+      },
+      "PrerequisiteEdge": {
+        "properties": {
+          "prerequisite_id": {
+            "type": "string",
+            "title": "Prerequisite Id"
+          },
+          "competency_id": {
+            "type": "string",
+            "title": "Competency Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prerequisite_id",
+          "competency_id"
+        ],
+        "title": "PrerequisiteEdge"
+      },
+      "ProfilePatch": {
+        "properties": {
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "practice_language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en-IN",
+                  "ta-IN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Practice Language"
+          },
+          "coaching_language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en-IN",
+                  "ta-IN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coaching Language"
+          }
+        },
+        "type": "object",
+        "title": "ProfilePatch"
       },
       "ReplayComparison": {
         "properties": {
@@ -1810,6 +2385,45 @@
           "persona_title"
         ],
         "title": "SessionView"
+      },
+      "SkillGraph": {
+        "properties": {
+          "skill_id": {
+            "type": "string",
+            "title": "Skill Id"
+          },
+          "skill_pack_version": {
+            "type": "string",
+            "title": "Skill Pack Version"
+          },
+          "rubric_version": {
+            "type": "string",
+            "title": "Rubric Version"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyNode"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/PrerequisiteEdge"
+            },
+            "type": "array",
+            "title": "Edges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill_id",
+          "skill_pack_version",
+          "rubric_version",
+          "nodes",
+          "edges"
+        ],
+        "title": "SkillGraph"
       },
       "SkillView": {
         "properties": {

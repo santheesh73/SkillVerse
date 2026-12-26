@@ -1,3 +1,5 @@
+from asyncio import CancelledError
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -9,8 +11,10 @@ from app.engines.evaluation import Report, assess
 from app.engines.learning_planner import plan_next
 from app.engines.mastery import mastery_rows, update_mastery
 from app.engines.mistake_replay import compare_retry
+from app.engines.progression import project_mastery, project_skill_graph
 from app.engines.skill_pack import SkillPack
 from app.integrations.sarvam import SarvamClient, SarvamError
+from app.services.jobs import Job, claim, running, settle
 
 
 class LearningService:
@@ -56,6 +60,13 @@ class LearningService:
             raise HTTPException(409, "The session changed. Reload it and retry.")
 
     def start(self, owner: str, body: SessionStart) -> SessionView:
+        defaults = self.db.profile(owner)
+        languages = {
+            field: defaults[field]
+            for field in ("practice_language", "coaching_language")
+            if field in defaults and field not in body.model_fields_set
+        }
+        body = SessionStart.model_validate(body.model_dump() | languages)
         pack, scenario = self.scenario(body.scenario_id)
         if (
             body.practice_language not in pack.languages.practice
@@ -115,6 +126,21 @@ class LearningService:
             )
         return self.provider
 
+    def check_voice_turn(self, record: dict, request_id: str) -> str | None:
+        """Return the saved transcript on retry, before spending another STT call."""
+        if record["session"]["status"] != "active":
+            raise HTTPException(409, "This session no longer accepts turns.")
+        pending = record.get("pending_turn")
+        if not pending:
+            return None
+        if running(pending["job"]):
+            raise HTTPException(
+                409, "A reply is already being processed. Try again shortly."
+            )
+        if pending["request_id"] == request_id:
+            return pending["turn"]["text"]
+        return None
+
     async def send_turn(
         self, owner: str, key: str, text: str, request_id: str
     ) -> TurnResult:
@@ -130,10 +156,24 @@ class LearningService:
             raise HTTPException(
                 409, "Turn limit reached. Complete the session for feedback."
             )
-        turns = [*session["turns"], self.turn("learner", text)]
+        self.check_voice_turn(record, request_id)
+        pending = record.get("pending_turn")
+        same_request = bool(pending and pending["request_id"] == request_id)
+        learner_turn = pending["turn"] if same_request else self.turn("learner", text)
+        if same_request and learner_turn["text"] != text:
+            raise HTTPException(409, "Retry this request with its original response.")
+        job = claim(pending["job"] if same_request else None)
+        record["pending_turn"] = {
+            "request_id": request_id,
+            "turn": learner_turn,
+            "job": job,
+        }
+        self.save(owner, key, revision, record)
+        revision += 1
+        turns = [*session["turns"], learner_turn]
         language = session["practice_language"]
-        provider = self.session_provider(record)
         try:
+            provider = self.session_provider(record)
             reply = await roleplay(
                 provider,
                 pack,
@@ -143,9 +183,14 @@ class LearningService:
                 record.get("difficulty", scenario.difficulty),
             )
         except ValueError as error:
+            self.fail_job(owner, key, revision, record, job)
             raise HTTPException(
                 502, "The interviewer response could not be verified. Try again."
             ) from error
+        except (Exception, CancelledError):
+            self.fail_job(owner, key, revision, record, job)
+            raise
+        record.pop("pending_turn")
         session["turns"] = [*turns, self.turn("character", reply)]
         record["requests"][request_id] = session["turns"][-1]["id"]
         self.save(owner, key, revision, record)
@@ -157,6 +202,12 @@ class LearningService:
                 warning="The reply was saved. Audio is temporarily unavailable.",
             )
         return TurnResult(session=session, audio=audio)
+
+    def fail_job(
+        self, owner: str, key: str, revision: int, record: dict, job: Job
+    ) -> None:
+        settle(job, "retryable_failure")
+        self.db.save(owner, "session", key, revision, record)
 
     async def complete(self, owner: str, key: str) -> Report:
         revision, record = self.get(owner, key)
@@ -171,19 +222,35 @@ class LearningService:
             raise HTTPException(
                 409, f"Send at least {scenario.min_turns} replies before finishing."
             )
-        if session["status"] == "active":
-            session["status"] = "evaluating"
-            self.save(owner, key, revision, record)
-            revision += 1
-        report = await assess(
-            self.session_provider(record),
-            pack,
-            scenario,
-            session["turns"],
-            session["coaching_language"],
-            practice_language=session["practice_language"],
-        )
+        if record.get("pending_turn"):
+            raise HTTPException(
+                409, "Finish the pending reply before requesting feedback."
+            )
+        previous_job = record.get("evaluation_job")
+        if running(previous_job):
+            raise HTTPException(
+                409, "Evaluation is already running. Try again shortly."
+            )
+        job = claim(previous_job)
+        record["evaluation_job"] = job
+        session["status"] = "evaluating"
+        self.save(owner, key, revision, record)
+        revision += 1
+        try:
+            report = await assess(
+                self.session_provider(record),
+                pack,
+                scenario,
+                session["turns"],
+                session["coaching_language"],
+                practice_language=session["practice_language"],
+            )
+        except (Exception, CancelledError):
+            self.fail_job(owner, key, revision, record, job)
+            raise
+        settle(job, "completed")
         session["status"] = "completed"
+        record["evaluated_at"] = datetime.now(UTC).isoformat()
         record["report"] = report.model_dump(mode="json")
         if not self.db.save(owner, "session", key, revision, record):
             existing = self.get(owner, key)[1]["report"]
@@ -269,3 +336,20 @@ class LearningService:
         )
         previous = self.mastery_for(owner, pack)
         return mastery_rows(pack, previous), plan_next(pack, previous)
+
+    def mastery_history(self, owner: str, skill_id: str | None = None):
+        records = self.db.list(owner, "session")
+        if skill_id is None:
+            skill_id = (
+                self.scenario(records[-1]["session"]["scenario_id"])[0].id
+                if records
+                else next(iter(self.packs))
+            )
+        pack = self.packs.get(skill_id)
+        if pack is None:
+            raise HTTPException(404, "Skill not found.")
+        return project_mastery(pack, records)
+
+    def skill_graph(self, owner: str, skill_id: str | None = None):
+        history = self.mastery_history(owner, skill_id)
+        return project_skill_graph(self.packs[history.skill_id], history.mastery)

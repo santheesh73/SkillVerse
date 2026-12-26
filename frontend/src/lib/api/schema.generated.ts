@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Profile */
+        post: operations["save_profile_api_v1_onboarding_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Profile */
+        patch: operations["save_profile_api_v1_me_profile_patch"];
+        trace?: never;
+    };
     "/api/v1/skills": {
         parameters: {
             query?: never;
@@ -262,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{key}/evaluation/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluation Status */
+        get: operations["evaluation_status_api_v1_sessions__key__evaluation_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{key}/speech": {
         parameters: {
             query?: never;
@@ -364,6 +415,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mastery/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mastery History */
+        get: operations["mastery_history_api_v1_mastery_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skill-graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Skill Graph */
+        get: operations["skill_graph_api_v1_skill_graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/learning-plan": {
         parameters: {
             query?: never;
@@ -416,6 +501,28 @@ export interface components {
             /** Prerequisites */
             prerequisites?: string[];
         };
+        /** CompetencyNode */
+        CompetencyNode: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Mastery */
+            mastery: number | null;
+            /** Assessment Count */
+            assessment_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "unassessed" | "developing" | "demonstrated";
+            /** Prerequisites Ready */
+            prerequisites_ready: boolean;
+            /** Scenario Ids */
+            scenario_ids: string[];
+        };
         /** CompetencyResult */
         CompetencyResult: {
             /** Id */
@@ -442,6 +549,16 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** EvaluationStatus */
+        EvaluationStatus: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "running" | "retryable_failure" | "completed";
+            /** Attempts */
+            attempts: number;
+        };
         /** Evidence */
         Evidence: {
             /** Turn Id */
@@ -466,6 +583,66 @@ export interface components {
              * @enum {string}
              */
             mode: "live" | "demo";
+        };
+        /** LearnerProfile */
+        LearnerProfile: {
+            /**
+             * Goal
+             * @default
+             */
+            goal: string;
+            /**
+             * Practice Language
+             * @default en-IN
+             * @enum {string}
+             */
+            practice_language: "en-IN" | "ta-IN";
+            /**
+             * Coaching Language
+             * @default ta-IN
+             * @enum {string}
+             */
+            coaching_language: "en-IN" | "ta-IN";
+        };
+        /** MasteryEvent */
+        MasteryEvent: {
+            /** Session Id */
+            session_id: string;
+            /** Scenario Id */
+            scenario_id: string;
+            /** Competency Id */
+            competency_id: string;
+            /** Skill Pack Version */
+            skill_pack_version: string | null;
+            /** Rubric Version */
+            rubric_version: string;
+            /** Policy Version */
+            policy_version: string;
+            /** Evaluated At */
+            evaluated_at: string | null;
+            /** Evidence Turn Ids */
+            evidence_turn_ids: string[];
+            /** Input Score */
+            input_score: number;
+            /** Previous Score */
+            previous_score: number | null;
+            /** New Score */
+            new_score: number;
+            /** Effective Weight */
+            effective_weight: number;
+            /** Assessment Count */
+            assessment_count: number;
+        };
+        /** MasteryHistory */
+        MasteryHistory: {
+            /** Skill Id */
+            skill_id: string;
+            /** Rubric Version */
+            rubric_version: string;
+            /** Mastery */
+            mastery: components["schemas"]["MasteryRow"][];
+            /** Events */
+            events: components["schemas"]["MasteryEvent"][];
         };
         /** MasteryRow */
         MasteryRow: {
@@ -495,6 +672,22 @@ export interface components {
             competency_id: string;
             /** Difficulty */
             difficulty: number;
+        };
+        /** PrerequisiteEdge */
+        PrerequisiteEdge: {
+            /** Prerequisite Id */
+            prerequisite_id: string;
+            /** Competency Id */
+            competency_id: string;
+        };
+        /** ProfilePatch */
+        ProfilePatch: {
+            /** Goal */
+            goal?: string | null;
+            /** Practice Language */
+            practice_language?: ("en-IN" | "ta-IN") | null;
+            /** Coaching Language */
+            coaching_language?: ("en-IN" | "ta-IN") | null;
         };
         /** ReplayComparison */
         ReplayComparison: {
@@ -647,6 +840,19 @@ export interface components {
             /** Persona Title */
             persona_title: string;
         };
+        /** SkillGraph */
+        SkillGraph: {
+            /** Skill Id */
+            skill_id: string;
+            /** Skill Pack Version */
+            skill_pack_version: string;
+            /** Rubric Version */
+            rubric_version: string;
+            /** Nodes */
+            nodes: components["schemas"]["CompetencyNode"][];
+            /** Edges */
+            edges: components["schemas"]["PrerequisiteEdge"][];
+        };
         /** SkillView */
         SkillView: {
             /** Id */
@@ -793,6 +999,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_profile_api_v1_onboarding_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnerProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_profile_api_v1_me_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnerProfile"];
                 };
             };
             /** @description Validation Error */
@@ -1244,6 +1520,39 @@ export interface operations {
             };
         };
     };
+    evaluation_status_api_v1_sessions__key__evaluation_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     speech_api_v1_sessions__key__speech_post: {
         parameters: {
             query?: never;
@@ -1441,6 +1750,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MasteryRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mastery_history_api_v1_mastery_history_get: {
+        parameters: {
+            query?: {
+                skill_id?: string | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasteryHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skill_graph_api_v1_skill_graph_get: {
+        parameters: {
+            query?: {
+                skill_id?: string | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillGraph"];
                 };
             };
             /** @description Validation Error */

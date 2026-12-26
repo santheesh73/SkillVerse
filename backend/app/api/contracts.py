@@ -104,3 +104,20 @@ class HealthView(BaseModel):
 
 class DemoAccess(BaseModel):
     token: str
+
+
+class EvaluationStatus(BaseModel):
+    state: Literal["pending", "running", "retryable_failure", "completed"]
+    attempts: int
+
+
+class ProfilePatch(BaseModel):
+    goal: str | None = Field(default=None, max_length=500)
+    practice_language: Language | None = None
+    coaching_language: Language | None = None
+
+
+class LearnerProfile(BaseModel):
+    goal: str = ""
+    practice_language: Language = "en-IN"
+    coaching_language: Language = "ta-IN"

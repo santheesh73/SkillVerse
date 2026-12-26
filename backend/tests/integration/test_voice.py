@@ -12,6 +12,7 @@ class VoiceContractProvider:
     def __init__(self):
         self.calls = []
         self.fail_speech = True
+        self.fail_roleplay = False
 
     async def transcribe(self, audio, content_type, language):
         self.calls.append(("transcribe", content_type, language))
@@ -20,6 +21,8 @@ class VoiceContractProvider:
 
     async def complete(self, messages, **kwargs):
         self.calls.append(("roleplay",))
+        if self.fail_roleplay:
+            raise SarvamError("Temporary reasoning error")
         return "What did you do to measure the outcome?"
 
     async def speak(self, text, language):
@@ -90,3 +93,45 @@ def test_voice_checkpoint_survives_synthesis_failure(tmp_path):
             json={"turn_id": turn["session"]["turns"][-1]["id"]},
         )
         assert speech.json()["audio"] == "data:audio/wav;base64,c3ludGhldGlj"
+
+
+def test_voice_retry_reuses_transcript_after_restart(tmp_path):
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'retry.db'}", sarvam_api_key=""
+    )
+    app = create_app(settings)
+    provider = VoiceContractProvider()
+    provider.fail_roleplay = True
+    recording = BytesIO()
+    with wave.open(recording, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        wav.writeframes(b"\x00\x00" * 32)
+    files = {"audio": ("voice.wav", recording.getvalue(), "audio/wav")}
+    data = {"request_id": "retryable"}
+
+    with TestClient(app) as client:
+        app.state.learning.provider = provider
+        token = client.post("/api/v1/demo").json()["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        session = client.post(
+            "/api/v1/sessions",
+            headers=headers,
+            json={"scenario_id": "behavioral-interview"},
+        ).json()
+        route = f"/api/v1/sessions/{session['id']}"
+        result = client.post(
+            f"{route}/voice-turn", headers=headers, data=data, files=files
+        )
+        assert result.status_code == 503
+        assert len(client.get(route, headers=headers).json()["turns"]) == 1
+
+    restarted = create_app(settings)
+    provider.fail_roleplay = False
+    with TestClient(restarted) as client:
+        restarted.state.learning.provider = provider
+        result = client.post(
+            f"{route}/voice-turn", headers=headers, data=data, files=files
+        )
+        assert result.status_code == 200, result.text
+        assert len(result.json()["session"]["turns"]) == 3
+        assert sum(call[0] == "transcribe" for call in provider.calls) == 1
