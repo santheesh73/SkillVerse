@@ -42,7 +42,7 @@ class SarvamClient:
         stt_model: str = "saaras:v4",
         tts_model: str = "bulbul:v3",
         llm_model: str = "sarvam-105b",
-        speaker: str = "ratan",
+        speaker: str | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         if not api_key.strip():
@@ -57,7 +57,9 @@ class SarvamClient:
         self._stt_model = stt_model
         self._tts_model = tts_model
         self._llm_model = llm_model
-        self._speaker = speaker
+        self._speaker = speaker or (
+            "shubh_enhi_companion" if tts_model == "bulbul:v4-flash" else "ratan"
+        )
 
     async def close(self) -> None:
         await self._http.aclose()

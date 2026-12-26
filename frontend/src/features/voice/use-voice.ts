@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const sampleRate = 16000;
 const maxSeconds = 25;
+const opusContainers = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus"];
 
 async function toWav(blob: Blob) {
   const decoder = new AudioContext();
@@ -44,6 +45,7 @@ async function toWav(blob: Blob) {
 type Capture = {
   recorder: MediaRecorder; stream: MediaStream; context: AudioContext;
   frame: number; timer: ReturnType<typeof setTimeout>; canceled: boolean;
+  startedAt: number; durationMs: number;
 };
 
 export function useVoice(onCapture: (audio: Blob) => void) {
@@ -63,6 +65,7 @@ export function useVoice(onCapture: (audio: Blob) => void) {
     if (!capture) return;
     active.current = null;
     capture.canceled = cancel;
+    capture.durationMs = performance.now() - capture.startedAt;
     clearTimeout(capture.timer);
     cancelAnimationFrame(capture.frame);
     if (capture.recorder.state !== "inactive") capture.recorder.stop();
@@ -97,7 +100,10 @@ export function useVoice(onCapture: (audio: Blob) => void) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true } });
       if (!alive.current) { stream.getTracks().forEach(track => track.stop()); return; }
-      const recorder = new MediaRecorder(stream);
+      const opus = opusContainers.find(mimeType => MediaRecorder.isTypeSupported(mimeType));
+      const recorder = opus
+        ? new MediaRecorder(stream, { mimeType: opus, audioBitsPerSecond: 32000 })
+        : new MediaRecorder(stream);
       context = new AudioContext();
       const analyser = context.createAnalyser();
       analyser.fftSize = 256;
@@ -106,7 +112,10 @@ export function useVoice(onCapture: (audio: Blob) => void) {
       const spectrum = new Uint8Array(analyser.frequencyBinCount);
       let lastUpdate = 0;
       const chunks: Blob[] = [];
-      const capture: Capture = { recorder, stream, context, frame: 0, timer: setTimeout(() => stop(), maxSeconds * 1000), canceled: false };
+      const capture: Capture = {
+        recorder, stream, context, frame: 0, timer: setTimeout(() => stop(), maxSeconds * 1000),
+        canceled: false, startedAt: performance.now(), durationMs: 0,
+      };
       active.current = capture;
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       recorder.onerror = () => {
@@ -117,9 +126,16 @@ export function useVoice(onCapture: (audio: Blob) => void) {
         if (!alive.current || capture.canceled) return;
         setPreparing(true);
         try {
-          const wav = await toWav(new Blob(chunks, { type: recorder.mimeType }));
-          if (alive.current && wav.size > 3244) receive.current(wav);
-          else if (alive.current) setIssue("The recording was too short. Try again or type your answer.");
+          const clip = new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type });
+          if (!clip.size || capture.durationMs < 100) {
+            setIssue("The recording was too short. Try again or type your answer.");
+            return;
+          }
+          const mime = clip.type.split(";")[0];
+          const audio = mime === "audio/webm" || mime === "audio/ogg"
+            ? new Blob([clip], { type: mime })
+            : await toWav(clip);
+          if (alive.current) receive.current(audio);
         } catch {
           if (alive.current) setIssue("The recording couldn’t be read. Try again or type your answer.");
         } finally {

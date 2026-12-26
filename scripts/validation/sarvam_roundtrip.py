@@ -12,7 +12,13 @@ async def main():
     settings = Settings()
     if not settings.sarvam_api_key:
         raise SystemExit("Set SARVAM_API_KEY in the backend environment.")
-    client = SarvamClient(settings.sarvam_api_key)
+    client = SarvamClient(
+        settings.sarvam_api_key,
+        timeout=settings.provider_timeout_seconds,
+        stt_model=settings.sarvam_stt_model,
+        tts_model=settings.sarvam_tts_model,
+        speaker=settings.sarvam_tts_speaker,
+    )
     try:
         for language, sample in (
             ("en-IN", "Tell me about a project you delivered with a team."),
@@ -23,7 +29,9 @@ async def main():
             transcript = await client.transcribe(audio, "audio/wav", language)
             if not transcript:
                 raise RuntimeError(f"No transcript received for {language}")
-            print(f"{language} speech round trip: {(perf_counter() - start) * 1000:.0f} ms")
+            print(
+                f"{language} speech round trip: {(perf_counter() - start) * 1000:.0f} ms"
+            )
     finally:
         await client.close()
 

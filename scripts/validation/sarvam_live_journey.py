@@ -44,6 +44,7 @@ async def learner_audio(settings: Settings, language: str) -> list[bytes]:
         settings.sarvam_api_key,
         timeout=settings.provider_timeout_seconds,
         tts_model=settings.sarvam_tts_model,
+        speaker=settings.sarvam_tts_speaker,
     )
     try:
         return [

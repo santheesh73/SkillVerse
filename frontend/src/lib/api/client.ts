@@ -13,7 +13,8 @@ export type SpeechResult = Schema["SpeechResult"];
 
 export function answerForm(audio: Blob, requestId: string) {
   const body = new FormData();
-  body.set("audio", audio, "response.wav");
+  const extension = audio.type === "audio/webm" ? "webm" : audio.type === "audio/ogg" ? "ogg" : "wav";
+  body.set("audio", audio, `response.${extension}`);
   body.set("request_id", requestId);
   return { method: "POST", body };
 }

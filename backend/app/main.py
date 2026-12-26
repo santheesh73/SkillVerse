@@ -78,6 +78,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
                 timeout=config.provider_timeout_seconds,
                 stt_model=config.sarvam_stt_model,
                 tts_model=config.sarvam_tts_model,
+                speaker=config.sarvam_tts_speaker,
                 llm_model=config.sarvam_llm_model,
             )
             if config.sarvam_api_key

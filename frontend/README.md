@@ -18,7 +18,7 @@ The app uses a same-origin rewrite to FastAPI. Set `BACKEND_URL` before building
 - `pnpm test:e2e --grep "learner completes" --repeat-each=5` verifies the labeled demo journey against an independently running FastAPI instance with demo mode enabled and no Sarvam key. Use a fresh test database. Run `pnpm test:e2e --grep "mobile navigation"` once to verify the mobile layout. The backend limits new demo identities to eight per minute.
 - Set `SKILLVERSE_BROWSER=msedge` to use Microsoft Edge if installed. Set `SKILLVERSE_E2E_URL` to test an existing frontend server.
 
-The browser needs a secure context or localhost for microphone access. The user must actively consent before each voice input component can record. Recording stops after 25 seconds and is converted to 16 kHz mono PCM WAV in the browser. Demo mode provides text input and explicitly labels simulated character responses and assessment.
+The browser needs a secure context or localhost for microphone access. The user must actively consent before each voice input component can record. Recording stops after 25 seconds. Browsers that support Opus send compressed audio directly. Other browsers convert the recording to 16 kHz mono PCM WAV. Demo mode provides text input and explicitly labels simulated character responses and assessment.
 
 ## Design
 

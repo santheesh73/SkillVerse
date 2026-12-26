@@ -6,6 +6,9 @@ declare global {
     skillverseFixture?: string;
     skillverseClipEnded?: boolean;
     skillversePlaybackCount?: number;
+    skillversePlaybackAt?: number;
+    skillverseStopAt?: number;
+    skillverseRecordingType?: string;
   }
 }
 
@@ -22,9 +25,14 @@ async function record(page: Page, fixture: string, path: RegExp) {
   await expect(page.getByRole("meter", { name: "Microphone input level" })).toBeVisible();
   await page.waitForFunction(() => window.skillverseClipEnded, null, { timeout: 25000 });
   const sent = page.waitForResponse(response => path.test(response.url()) && response.request().method() === "POST");
-  await page.getByRole("button", { name: "Stop and send recording" }).click();
+  const stop = page.getByRole("button", { name: "Stop and send recording" });
+  await stop.evaluate(button => button.addEventListener("click", () => {
+    window.skillverseStopAt = performance.now();
+  }, { once: true }));
+  await stop.click();
   const response = await sent;
   expect(response.ok(), await response.text()).toBe(true);
+  expect(await page.evaluate(() => window.skillverseRecordingType)).toMatch(/^audio\/(webm|ogg)$/);
   return response.json();
 }
 
@@ -33,10 +41,19 @@ for (const language of ["en-IN", "ta-IN"]) {
     test.skip(!fixtures, "Requires an explicitly configured live preview and synthetic audio fixtures.");
     test.setTimeout(180000);
     await page.addInitScript(() => {
+      const fetchResponse = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        if (init?.body instanceof FormData) {
+          const recording = init.body.get("audio");
+          if (recording instanceof Blob) window.skillverseRecordingType = recording.type;
+        }
+        return fetchResponse(input, init);
+      };
       const play = HTMLMediaElement.prototype.play;
       window.skillversePlaybackCount = 0;
       HTMLMediaElement.prototype.play = async function () {
         await play.call(this);
+        window.skillversePlaybackAt = performance.now();
         window.skillversePlaybackCount = (window.skillversePlaybackCount ?? 0) + 1;
       };
       navigator.mediaDevices.getUserMedia = async () => {
@@ -70,6 +87,9 @@ for (const language of ["en-IN", "ta-IN"]) {
       expect(turn.audio).toMatch(/^data:audio\/wav;base64,/);
       expect(turn.session.turns.at(-2).text.length).toBeGreaterThan(12);
       await expect.poll(() => page.evaluate(() => window.skillversePlaybackCount ?? 0)).toBeGreaterThan(playback);
+      const ms = await page.evaluate(() => (window.skillversePlaybackAt ?? 0) - (window.skillverseStopAt ?? 0));
+      expect(ms).toBeGreaterThan(0);
+      console.log(`${language} stop-to-playback: ${Math.round(ms)} ms`);
     }
 
     await page.getByRole("button", { name: "Finish and get feedback" }).click();

@@ -153,3 +153,24 @@ async def test_truncated_structured_chat_retries_in_json_mode():
         assert modes == ["json_schema", "json_object"]
     finally:
         await client.close()
+
+
+@pytest.mark.parametrize("speaker", [None, "sanchita_en_companion"])
+async def test_flash_uses_a_compatible_default_or_explicit_voice(speaker):
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        assert payload["model"] == "bulbul:v4-flash"
+        assert payload["speaker"] == (speaker or "shubh_enhi_companion")
+        assert payload["language_code"] == "ta-IN"
+        return httpx.Response(200, json={"audios": [wav_fixture()]})
+
+    client = SarvamClient(
+        "fixture-key",
+        tts_model="bulbul:v4-flash",
+        speaker=speaker,
+        transport=httpx.MockTransport(handler),
+    )
+    try:
+        assert await client.speak("வணக்கம்", "ta-IN") == wav_fixture()
+    finally:
+        await client.close()

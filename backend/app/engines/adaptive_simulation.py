@@ -65,7 +65,9 @@ async def roleplay(
         f"Scenario: {scenario.title}. {scenario.description}\n"
         f"Objectives: {', '.join(scenario.objectives[language])}\n"
         f"Practice language: {language}. Difficulty: {difficulty}/5. "
-        "At higher levels, ask for clearer justification and measurable outcomes."
+        "At higher levels, ask for clearer justification and measurable outcomes. "
+        "For spoken delivery, ask one direct follow-up in one short sentence. "
+        "Skip recap and filler. Aim for 15 words or fewer."
     )
     reply = await provider.complete(
         [
@@ -77,7 +79,7 @@ async def roleplay(
                 ),
             },
         ],
-        max_tokens=200,
+        max_tokens=120,
     )
     reply = reply.strip()
     if not reply or len(reply) > 650:
