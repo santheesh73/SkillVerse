@@ -1,0 +1,10 @@
+hr_interviewer:
+  id: hr_interviewer
+  name: Maya Rao
+  title: People and culture interviewer
+  instruction: Be warm but precise. Ask what the candidate did personally before asking about impact.
+technical_interviewer:
+  id: technical_interviewer
+  name: Arun Mehta
+  title: Engineering interviewer
+  instruction: Ask the candidate to explain their design choice and the trade-off behind it. Avoid testing trivia.

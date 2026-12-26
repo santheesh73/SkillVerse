@@ -1,0 +1,274 @@
+"""Score only anchored judgments with verifiable learner evidence."""
+
+import json
+import re
+from collections.abc import Sequence
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .adaptive_simulation import TextProvider, Turn, TurnInput, normalize_turns
+from .skill_pack import Language, Scenario, Score, SkillPack
+
+
+class Evidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    turn_id: str = Field(min_length=1)
+    quote: str = Field(min_length=1, max_length=1800)
+
+
+class ProviderJudgment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    score: Score | None
+    evidence: Evidence | None
+    evidence_quality: Literal["partial", "strong"] | None
+    feedback: str = Field(min_length=1, max_length=1100)
+    example: str = Field(max_length=1100)
+
+    @model_validator(mode="after")
+    def validate_evidence_presence(self) -> "ProviderJudgment":
+        assessed = self.score is not None
+        if assessed != (self.evidence is not None) or assessed != (
+            self.evidence_quality is not None
+        ):
+            raise ValueError(
+                "Only scored competencies must have evidence and evidence quality"
+            )
+        return self
+
+
+class ProviderAssessment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    competencies: list[ProviderJudgment] = Field(max_length=24)
+
+
+class CompetencyResult(BaseModel):
+    id: str
+    title: str
+    score: Score | None
+    evidence: list[Evidence]
+    feedback: str
+    example: str
+    evidence_quality: Literal["partial", "strong"] | None
+    exercise: str
+    rubric_version: str
+
+
+class RetryTarget(BaseModel):
+    competency_id: str
+    prompt: str
+    original: str
+    score: Score
+    exercise: str
+    is_followup: bool
+
+
+class Report(BaseModel):
+    overall: int | None
+    competencies: list[CompetencyResult]
+    retry: RetryTarget | None
+    rubric_version: str
+    source: Literal["sarvam", "demo-rules"]
+
+
+def _turn_context(
+    transcript: list[Turn],
+) -> dict[str, tuple[Turn, Turn, bool]]:
+    contexts: dict[str, tuple[Turn, Turn, bool]] = {}
+    question: Turn | None = None
+    learner_count = 0
+    for turn in transcript:
+        if turn.role == "character":
+            question = turn
+        elif question is not None:
+            contexts[turn.id] = (question, turn, learner_count > 0)
+            learner_count += 1
+            question = None
+    return contexts
+
+
+def _demo_assessment(
+    pack: SkillPack,
+    competency_ids: list[str],
+    contexts: dict[str, tuple[Turn, Turn, bool]],
+    language: Language,
+) -> ProviderAssessment:
+    """A conservative, labeled heuristic for structure cues in a local demo."""
+    unassessed = {
+        "en-IN": "The local demo did not assess this competency.",
+        "ta-IN": "உள்ளூர் விளக்க முறையில் இந்தத் திறன் மதிப்பிடப்படவில்லை.",
+    }
+    cue_scores: dict[int, Score] = {1: 25, 2: 50, 3: 75}
+    judgments = []
+    for competency_id in competency_ids:
+        criteria = pack.rubric.criteria[competency_id]
+        best_score: Score | None = None
+        best_evidence: Evidence | None = None
+        if criteria.demo_evidence_patterns:
+            for _, learner, _ in contexts.values():
+                match_count = sum(
+                    bool(re.search(pattern, learner.text, re.IGNORECASE))
+                    for pattern in criteria.demo_evidence_patterns
+                )
+                score = cue_scores.get(match_count)
+                if score is not None and (best_score is None or score > best_score):
+                    best_score = score
+                    best_evidence = Evidence(
+                        turn_id=learner.id, quote=learner.text[:1800]
+                    )
+        judgments.append(
+            ProviderJudgment(
+                id=competency_id,
+                score=best_score,
+                evidence=best_evidence,
+                evidence_quality="partial" if best_evidence else None,
+                feedback=criteria.coaching[language]
+                if best_evidence
+                else unassessed[language],
+                example=criteria.example[language] if best_evidence else "",
+            )
+        )
+    return ProviderAssessment(competencies=judgments)
+
+
+async def assess(
+    provider: TextProvider | None,
+    pack: SkillPack,
+    scenario: Scenario,
+    turns: Sequence[TurnInput],
+    coaching_language: Language,
+    *,
+    target_id: str | None = None,
+    practice_language: Language | None = None,
+    is_replay_followup: bool = False,
+) -> Report:
+    if coaching_language not in pack.languages.coaching:
+        raise ValueError("Unsupported coaching language")
+    if target_id is not None and target_id not in scenario.competency_ids:
+        raise ValueError("Retry competency is not part of the scenario")
+    transcript = normalize_turns(turns)
+    contexts = _turn_context(transcript)
+    ids = [target_id] if target_id is not None else scenario.competency_ids
+    if provider is None:
+        assessment = _demo_assessment(pack, ids, contexts, coaching_language)
+    else:
+        system = (
+            f"{pack.prompts.evaluation}\n"
+            f"Scenario: {scenario.title}. Rubric: {pack.rubric.version}. "
+            f"Coaching language: {coaching_language}. "
+            f"Practice language: {practice_language or 'unspecified'}. "
+            f"The retry question is a follow-up: {is_replay_followup}. "
+            "Return one competency judgment per supplied rubric ID. "
+            "Unassessed judgments use null score, evidence and evidence_quality. "
+            "A strong reference explicitly demonstrates the anchor; a partial reference supports it with limited detail.\n"
+            + json.dumps(
+                {key: pack.rubric.criteria[key].anchors for key in ids},
+                ensure_ascii=False,
+            )
+        )
+        response = await provider.complete(
+            [
+                {"role": "system", "content": system},
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        [turn.model_dump() for turn in transcript], ensure_ascii=False
+                    ),
+                },
+            ],
+            schema=ProviderAssessment.model_json_schema(),
+            max_tokens=2500,
+        )
+        assessment = ProviderAssessment.model_validate_json(response)
+    return _build_report(
+        pack,
+        ids,
+        assessment,
+        contexts,
+        coaching_language,
+        provider is not None,
+        is_replay_followup,
+    )
+
+
+def _build_report(
+    pack: SkillPack,
+    competency_ids: list[str],
+    assessment: ProviderAssessment,
+    contexts: dict[str, tuple[Turn, Turn, bool]],
+    language: Language,
+    live: bool,
+    is_replay_followup: bool,
+) -> Report:
+    judgments = {result.id: result for result in assessment.competencies}
+    if len(judgments) != len(assessment.competencies) or set(judgments) != set(
+        competency_ids
+    ):
+        raise ValueError("Evaluation must contain exactly the requested competencies")
+
+    results: list[CompetencyResult] = []
+    eligible_retries: list[RetryTarget] = []
+    weighted_total = weight_sum = 0
+    for competency_id in competency_ids:
+        judgment = judgments[competency_id]
+        criteria = pack.rubric.criteria[competency_id]
+        evidence = judgment.evidence
+        if judgment.score is not None and evidence is not None:
+            context = contexts.get(evidence.turn_id)
+            if (
+                context is None
+                or not evidence.quote.strip()
+                or evidence.quote not in context[1].text
+            ):
+                raise ValueError(
+                    "Evaluation evidence does not match a learner turn verbatim"
+                )
+            question, learner, is_followup = context
+            if competency_id == "active_listening" and not (
+                is_followup or is_replay_followup
+            ):
+                raise ValueError(
+                    "Active listening evidence must be linked to a follow-up"
+                )
+            weighted_total += judgment.score * criteria.weight
+            weight_sum += criteria.weight
+            if judgment.score < 100:
+                eligible_retries.append(
+                    RetryTarget(
+                        competency_id=competency_id,
+                        prompt=question.text,
+                        original=learner.text,
+                        score=judgment.score,
+                        exercise=criteria.exercise[language],
+                        is_followup=is_followup,
+                    )
+                )
+        results.append(
+            CompetencyResult(
+                id=competency_id,
+                title=pack.competencies[competency_id].title,
+                score=judgment.score,
+                evidence=[evidence] if evidence else [],
+                evidence_quality=judgment.evidence_quality,
+                feedback=judgment.feedback,
+                example=judgment.example,
+                exercise=criteria.exercise[language],
+                rubric_version=pack.rubric.version,
+            )
+        )
+    retry = min(
+        eligible_retries,
+        key=lambda item: (item.score, -pack.rubric.criteria[item.competency_id].weight),
+        default=None,
+    )
+    return Report(
+        overall=round(weighted_total / weight_sum) if weight_sum else None,
+        competencies=results,
+        retry=retry,
+        rubric_version=pack.rubric.version,
+        source="sarvam" if live else "demo-rules",
+    )

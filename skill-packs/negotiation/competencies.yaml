@@ -1,0 +1,9 @@
+interest_discovery:
+  id: interest_discovery
+  title: Interest discovery
+  description: Ask what drives the request before proposing a concession.
+conditional_trade:
+  id: conditional_trade
+  title: Conditional trade
+  description: Offer a concession in exchange for a commitment that protects your goal.
+  prerequisites: [interest_discovery]

@@ -1,0 +1,39 @@
+name: Frontend
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11.15.1"
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm check
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - run: uv sync --locked
+        working-directory: backend
+      - run: |
+          uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/skillverse-api.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/ready; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/skillverse-api.log
+          exit 1
+        working-directory: backend
+      - run: pnpm test:e2e
+        working-directory: frontend

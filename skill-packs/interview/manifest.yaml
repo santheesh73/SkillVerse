@@ -1,0 +1,7 @@
+id: interview
+version: 1.0.0
+name: Interview Arena
+description: Rehearse professional interviews and build clearer, more specific answers with deliberate practice.
+languages:
+  practice: [en-IN, ta-IN]
+  coaching: [en-IN, ta-IN]

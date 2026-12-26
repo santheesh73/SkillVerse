@@ -1,0 +1,7 @@
+id: negotiation
+version: 1.0.0
+name: Negotiation Lab
+description: Practise uncovering interests, setting boundaries, and trading concessions.
+languages:
+  practice: [en-IN, ta-IN]
+  coaching: [en-IN, ta-IN]

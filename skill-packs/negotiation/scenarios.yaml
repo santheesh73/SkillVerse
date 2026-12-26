@@ -1,0 +1,29 @@
+renewal-negotiation:
+  id: renewal-negotiation
+  title: Supplier renewal
+  description: Keep a customer on board while protecting a sustainable price and service commitment.
+  persona_id: vendor_buyer
+  competency_ids: [interest_discovery, conditional_trade]
+  difficulty: 1
+  min_turns: 2
+  max_turns: 3
+  completion_condition: The learner explores what drives the price request and offers or declines a conditional exchange.
+  objectives:
+    en-IN: [Discover what matters beyond price, State your boundary, Propose a conditional trade]
+    ta-IN: [விலையைத் தவிர முக்கியமானது என்ன என்று கண்டறியுங்கள், உங்கள் வரம்பைச் சொல்லுங்கள், நிபந்தனையுடன் ஒரு பரிமாற்றத்தை முன்மொழியுங்கள்]
+  openings:
+    en-IN: We want to renew, but your proposed price is too high. Can you give us a 15 percent discount?
+    ta-IN: ஒப்பந்தத்தைப் புதுப்பிக்க விரும்புகிறோம். ஆனால் நீங்கள் கூறும் விலை அதிகம். 15 சதவீதத் தள்ளுபடி தர முடியுமா?
+  followups:
+    en-IN:
+      - Reliable delivery dates are another concern for us. What could you offer if we sign for a longer term?
+      - What would you need us to commit to, and when would the new terms start?
+    ta-IN:
+      - நம்பகமான விநியோகத் தேதிகளும் எங்களுக்கு முக்கியம். நீண்ட கால ஒப்பந்தம் செய்தால் நீங்கள் என்ன வழங்க முடியும்?
+      - நாங்கள் எதற்கு உறுதி அளிக்க வேண்டும்? புதிய விதிமுறைகள் எப்போது தொடங்கும்?
+  closings:
+    en-IN: Thank you. I'll take these proposed terms back to my team.
+    ta-IN: நன்றி. இந்த முன்மொழியப்பட்ட விதிமுறைகளை என் குழுவிடம் எடுத்துச் செல்கிறேன்.
+  hints:
+    en-IN: Ask what the buyer most needs from the renewal, then link any concession to a specific commitment.
+    ta-IN: புதுப்பிப்பில் வாங்குபவருக்கு எது மிகவும் முக்கியம் என்று கேளுங்கள். பிறகு சலுகையை ஒரு குறிப்பிட்ட உறுதிமொழியுடன் இணைக்குங்கள்.

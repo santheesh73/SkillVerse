@@ -1,0 +1,23 @@
+communication:
+  id: communication
+  title: Communication
+  description: Explain ideas clearly and with enough detail for the listener to follow.
+answer_structure:
+  id: answer_structure
+  title: Answer structure
+  description: Connect the situation, personal action, and outcome in a coherent sequence.
+  prerequisites: [communication]
+technical_accuracy:
+  id: technical_accuracy
+  title: Technical accuracy
+  description: Describe technical decisions and their consequences accurately.
+  prerequisites: [communication]
+active_listening:
+  id: active_listening
+  title: Active listening
+  description: Address follow-ups and respond to specific cues from the interviewer.
+response_relevance:
+  id: response_relevance
+  title: Response relevance
+  description: Choose details that directly answer the question and support the main point.
+  prerequisites: [active_listening]

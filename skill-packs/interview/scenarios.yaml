@@ -1,0 +1,59 @@
+behavioral-interview:
+  id: behavioral-interview
+  title: Behavioral interview
+  description: Build a structured answer about a challenge, then handle an interviewer's follow-up about your impact.
+  persona_id: hr_interviewer
+  competency_ids: [communication, answer_structure, active_listening, response_relevance]
+  difficulty: 1
+  min_turns: 2
+  max_turns: 3
+  completion_condition: The learner describes a real or plausible challenge and answers a follow-up.
+  objectives:
+    en-IN: [Explain a specific challenge, Describe your personal actions, Explain the outcome]
+    ta-IN: [ஒரு குறிப்பிட்ட சவாலை விளக்குங்கள், நீங்கள் எடுத்த நடவடிக்கைகளை விவரியுங்கள், அதன் முடிவை விளக்குங்கள்]
+  openings:
+    en-IN: Tell me about a time you faced a difficult challenge on a project. What was your role?
+    ta-IN: ஒரு திட்டத்தில் நீங்கள் எதிர்கொண்ட கடினமான சவாலைப் பற்றிச் சொல்லுங்கள். அதில் உங்கள் பங்கு என்ன?
+  followups:
+    en-IN:
+      - What did you do personally to resolve the situation?
+      - What was the outcome, and how did you know your approach worked?
+    ta-IN:
+      - அந்தச் சிக்கலைத் தீர்க்க நீங்கள் என்ன செய்தீர்கள்?
+      - முடிவு என்ன? உங்கள் அணுகுமுறை பயனளித்ததை எப்படி அறிந்தீர்கள்?
+  closings:
+    en-IN: Thank you. That concludes this practice interview.
+    ta-IN: நன்றி. இந்தப் பயிற்சி நேர்காணல் முடிந்தது.
+  hints:
+    en-IN: Name the situation, explain your action in the first person, and state a concrete result.
+    ta-IN: சூழலைச் சொல்லி, நீங்கள் எடுத்த நடவடிக்கையையும் அதன் தெளிவான முடிவையும் விளக்குங்கள்.
+
+technical-project:
+  id: technical-project
+  title: Technical project deep dive
+  description: Defend a technical decision from one of your projects and discuss trade-offs and verification.
+  persona_id: technical_interviewer
+  competency_ids: [communication, answer_structure, technical_accuracy, active_listening, response_relevance]
+  difficulty: 2
+  min_turns: 2
+  max_turns: 3
+  completion_condition: The learner explains a design choice and responds to a question about trade-offs or verification.
+  objectives:
+    en-IN: [Explain the problem and your design choice, Name a trade-off, Support the decision with a test or observation]
+    ta-IN: [சிக்கலையும் உங்கள் வடிவமைப்புத் தேர்வையும் விளக்குங்கள், ஒரு சமரசத்தைக் குறிப்பிடுங்கள், சோதனை அல்லது கவனிப்புடன் முடிவை ஆதரியுங்கள்]
+  openings:
+    en-IN: Walk me through an important technical decision you made on a project. What problem were you solving?
+    ta-IN: ஒரு திட்டத்தில் நீங்கள் எடுத்த முக்கியமான தொழில்நுட்ப முடிவை விளக்குங்கள். எந்தச் சிக்கலைத் தீர்த்தீர்கள்?
+  followups:
+    en-IN:
+      - What alternative did you consider and what trade-off did you accept?
+      - How did you verify that your chosen approach addressed the problem?
+    ta-IN:
+      - எந்த மாற்று வழியைப் பரிசீலித்தீர்கள்? எந்தச் சமரசத்தை ஏற்றீர்கள்?
+      - நீங்கள் தேர்ந்தெடுத்த அணுகுமுறை சிக்கலைத் தீர்த்ததை எப்படி உறுதிப்படுத்தினீர்கள்?
+  closings:
+    en-IN: Thank you. That concludes the technical discussion.
+    ta-IN: நன்றி. தொழில்நுட்பக் கலந்துரையாடல் முடிந்தது.
+  hints:
+    en-IN: Connect the design choice to a specific constraint and explain how you checked it.
+    ta-IN: வடிவமைப்புத் தேர்வை ஒரு குறிப்பிட்ட கட்டுப்பாட்டுடன் இணைத்து, அதை எவ்வாறு சரிபார்த்தீர்கள் என்று விளக்குங்கள்.

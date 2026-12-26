@@ -1,0 +1,460 @@
+{
+  "$defs": {
+    "Competency": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "prerequisites": {
+          "items": {
+            "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description"
+      ],
+      "title": "Competency",
+      "type": "object"
+    },
+    "Criteria": {
+      "additionalProperties": false,
+      "properties": {
+        "weight": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Weight",
+          "type": "integer"
+        },
+        "anchors": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Anchors",
+          "type": "object"
+        },
+        "coaching": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ]
+          },
+          "title": "Coaching",
+          "type": "object"
+        },
+        "exercise": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ]
+          },
+          "title": "Exercise",
+          "type": "object"
+        },
+        "example": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ]
+          },
+          "title": "Example",
+          "type": "object"
+        },
+        "demo_evidence_patterns": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Demo Evidence Patterns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "weight",
+        "anchors",
+        "coaching",
+        "exercise",
+        "example"
+      ],
+      "title": "Criteria",
+      "type": "object"
+    },
+    "Languages": {
+      "additionalProperties": false,
+      "properties": {
+        "practice": {
+          "items": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Practice",
+          "type": "array"
+        },
+        "coaching": {
+          "items": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Coaching",
+          "type": "array"
+        }
+      },
+      "required": [
+        "practice",
+        "coaching"
+      ],
+      "title": "Languages",
+      "type": "object"
+    },
+    "Persona": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "instruction": {
+          "minLength": 1,
+          "title": "Instruction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "title",
+        "instruction"
+      ],
+      "title": "Persona",
+      "type": "object"
+    },
+    "Prompts": {
+      "additionalProperties": false,
+      "properties": {
+        "roleplay": {
+          "minLength": 1,
+          "title": "Roleplay",
+          "type": "string"
+        },
+        "evaluation": {
+          "minLength": 1,
+          "title": "Evaluation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "roleplay",
+        "evaluation"
+      ],
+      "title": "Prompts",
+      "type": "object"
+    },
+    "Rubric": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+          "title": "Version",
+          "type": "string"
+        },
+        "criteria": {
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z0-9]+(?:[-_][a-z0-9]+)*$": {
+              "$ref": "#/$defs/Criteria"
+            }
+          },
+          "title": "Criteria",
+          "type": "object"
+        }
+      },
+      "required": [
+        "version",
+        "criteria"
+      ],
+      "title": "Rubric",
+      "type": "object"
+    },
+    "Scenario": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "persona_id": {
+          "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "competency_ids": {
+          "items": {
+            "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Competency Ids",
+          "type": "array"
+        },
+        "objectives": {
+          "additionalProperties": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "propertyNames": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ]
+          },
+          "title": "Objectives",
+          "type": "object"
+        },
+        "openings": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ]
+          },
+          "title": "Openings",
+          "type": "object"
+        },
+        "followups": {
+          "additionalProperties": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "propertyNames": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ]
+          },
+          "title": "Followups",
+          "type": "object"
+        },
+        "closings": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ]
+          },
+          "title": "Closings",
+          "type": "object"
+        },
+        "hints": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "en-IN",
+              "ta-IN"
+            ]
+          },
+          "title": "Hints",
+          "type": "object"
+        },
+        "min_turns": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Min Turns",
+          "type": "integer"
+        },
+        "max_turns": {
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Max Turns",
+          "type": "integer"
+        },
+        "difficulty": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Difficulty",
+          "type": "integer"
+        },
+        "completion_condition": {
+          "minLength": 1,
+          "title": "Completion Condition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "persona_id",
+        "competency_ids",
+        "objectives",
+        "openings",
+        "followups",
+        "closings",
+        "hints",
+        "min_turns",
+        "max_turns",
+        "difficulty",
+        "completion_condition"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Version",
+      "type": "string"
+    },
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "languages": {
+      "$ref": "#/$defs/Languages"
+    },
+    "competencies": {
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z0-9]+(?:[-_][a-z0-9]+)*$": {
+          "$ref": "#/$defs/Competency"
+        }
+      },
+      "title": "Competencies",
+      "type": "object"
+    },
+    "personas": {
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z0-9]+(?:[-_][a-z0-9]+)*$": {
+          "$ref": "#/$defs/Persona"
+        }
+      },
+      "title": "Personas",
+      "type": "object"
+    },
+    "scenarios": {
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z0-9]+(?:[-_][a-z0-9]+)*$": {
+          "$ref": "#/$defs/Scenario"
+        }
+      },
+      "title": "Scenarios",
+      "type": "object"
+    },
+    "rubric": {
+      "$ref": "#/$defs/Rubric"
+    },
+    "prompts": {
+      "$ref": "#/$defs/Prompts"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "name",
+    "description",
+    "languages",
+    "competencies",
+    "personas",
+    "scenarios",
+    "rubric",
+    "prompts"
+  ],
+  "title": "SkillPack",
+  "type": "object"
+}

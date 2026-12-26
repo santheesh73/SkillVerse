@@ -1,0 +1,91 @@
+version: interview-v1
+criteria:
+  communication:
+    weight: 20
+    anchors:
+      0: The answer is interpretable but its main point cannot be identified.
+      25: Some ideas are identifiable, with important gaps in meaning.
+      50: The main point is understandable but includes vague references.
+      75: The main point and supporting details are clear and specific.
+      100: The answer is precise, concise, and understandable without further explanation.
+    coaching:
+      en-IN: State your main point first and replace vague phrases with one concrete detail.
+      ta-IN: முதலில் முக்கியக் கருத்தைச் சொல்லி, தெளிவற்ற சொற்களுக்குப் பதிலாக ஒரு குறிப்பிட்ட விவரத்தைச் சேருங்கள்.
+    exercise:
+      en-IN: Answer in two clear sentences, starting with your main point.
+      ta-IN: உங்கள் முக்கியக் கருத்தை முதலில் வைத்து இரண்டு தெளிவான வாக்கியங்களில் பதிலளியுங்கள்.
+    example:
+      en-IN: I owned the checkout fix. I traced the failed requests to a timeout during payment confirmation.
+      ta-IN: பணம் செலுத்தும் பகுதியில் ஏற்பட்ட சிக்கலை நான் சரிசெய்தேன். பணப்பரிவர்த்தனை உறுதிப்படுத்தலின்போது கோரிக்கைகள் நேரம் கடந்து தோல்வியடைந்ததைக் கண்டறிந்தேன்.
+  answer_structure:
+    weight: 20
+    demo_evidence_patterns:
+      - '\b(when|during|project|team)\b|போது|திட்ட'
+      - '\bi\s+\w+|நான்'
+      - '\b(result|after|improv\w*)\b|முடிவு|பிறகு'
+    anchors:
+      0: The answer has no coherent sequence or identifiable action.
+      25: The answer names a situation but omits a specific action and outcome.
+      50: The answer explains a situation and an action but leaves the outcome vague or absent.
+      75: The answer contains a clear situation, personal action, and concrete outcome.
+      100: A concise situation, personal action, and verifiable outcome form a compelling causal sequence.
+    coaching:
+      en-IN: Connect what happened, what you personally did, and the result of that action.
+      ta-IN: என்ன நடந்தது, நீங்கள் தனிப்பட்ட முறையில் என்ன செய்தீர்கள், அதன் முடிவு என்ன என்பதை இணைத்துச் சொல்லுங்கள்.
+    exercise:
+      en-IN: Re-answer this question using one sentence each for the situation, action, and result.
+      ta-IN: சூழல், செயல், முடிவு ஆகிய ஒவ்வொன்றுக்கும் ஒரு வாக்கியத்தைப் பயன்படுத்தி மீண்டும் பதிலளியுங்கள்.
+    example:
+      en-IN: Our form failed on mobile. I reproduced the bug and fixed the input layout. After release, all five test devices passed checkout.
+      ta-IN: கைப்பேசியில் எங்கள் படிவம் செயல்படவில்லை. சிக்கலை மீண்டும் உருவாக்கி உள்ளீட்டு அமைப்பைச் சரிசெய்தேன். வெளியீட்டுக்குப் பிறகு ஐந்து சோதனைக் கருவிகளிலும் கட்டணம் செலுத்த முடிந்தது.
+  technical_accuracy:
+    weight: 25
+    anchors:
+      0: The answer makes a fundamental error that would invalidate the proposed approach.
+      25: The answer uses relevant concepts but materially misstates how they work.
+      50: The core explanation is plausible, with limitations or verification left unclear.
+      75: The explanation is technically sound and identifies a relevant trade-off.
+      100: The explanation accurately connects the design, trade-off, and concrete verification.
+    coaching:
+      en-IN: Explain why the design fits one constraint and how you checked the expected outcome.
+      ta-IN: ஒரு கட்டுப்பாட்டுக்கு இந்த வடிவமைப்பு ஏன் பொருந்தியது, எதிர்பார்த்த முடிவை எப்படிச் சரிபார்த்தீர்கள் என்று சொல்லுங்கள்.
+    exercise:
+      en-IN: Name a technical trade-off and the test you ran to check it.
+      ta-IN: நீங்கள் ஏற்ற ஒரு தொழில்நுட்பச் சமரசத்தையும் அதைச் சரிபார்த்த சோதனையையும் குறிப்பிடுங்கள்.
+    example:
+      en-IN: I added an index for the common lookup. Writes became slightly slower, but the query plan and latency measurements confirmed faster reads.
+      ta-IN: வழக்கமான தேடலுக்கு ஒரு குறியீட்டைச் சேர்த்தேன். எழுதுதல் சற்றுத் தாமதமானாலும், வினவல் திட்டமும் நேர அளவீடும் வாசிப்பு வேகமானதைக் காட்டின.
+  active_listening:
+    weight: 15
+    anchors:
+      0: The answer disregards an explicit and clear follow-up request.
+      25: The answer recognizes the subject but skips the follow-up's requested detail.
+      50: The answer addresses part of the follow-up without fully responding to the cue.
+      75: The answer responds directly to the requested detail.
+      100: The answer responds fully to the cue and clarifies relevant ambiguity when present.
+    coaching:
+      en-IN: Identify the exact detail the interviewer requested and address it in your first sentence.
+      ta-IN: நேர்காணல் செய்பவர் கேட்ட குறிப்பிட்ட விவரத்தை அடையாளம் கண்டு, உங்கள் முதல் வாக்கியத்திலேயே அதற்குப் பதிலளியுங்கள்.
+    exercise:
+      en-IN: Answer the follow-up directly before adding any background.
+      ta-IN: பின்னணியைச் சேர்ப்பதற்கு முன் தொடர்க் கேள்விக்கு நேரடியாகப் பதிலளியுங்கள்.
+    example:
+      en-IN: You asked about my own contribution. I built the retry logic and verified that repeated requests did not create duplicate orders.
+      ta-IN: எனது சொந்தப் பங்களிப்பைப் பற்றிக் கேட்டீர்கள். மீண்டும் முயலும் முறையை உருவாக்கி, ஒரே கோரிக்கை இருமுறை வந்தாலும் இரட்டை ஆர்டர்கள் உருவாகவில்லை என்று சரிபார்த்தேன்.
+  response_relevance:
+    weight: 20
+    anchors:
+      0: The answer is unrelated to the question.
+      25: The answer touches on the topic but no detail answers the actual question.
+      50: The answer addresses the question but drifts into unrelated material.
+      75: The answer stays focused and supports its point with a relevant example.
+      100: Every detail answers the question or strengthens the chosen example.
+    coaching:
+      en-IN: Use one example directly tied to what the interviewer asked.
+      ta-IN: நேர்காணல் கேள்வியுடன் நேரடியாகத் தொடர்புடைய ஒரு எடுத்துக்காட்டைப் பயன்படுத்துங்கள்.
+    exercise:
+      en-IN: Make your first sentence a direct answer and use just one supporting detail.
+      ta-IN: முதல் வாக்கியத்தில் நேரடியாகப் பதிலளித்து, ஒரே ஒரு ஆதார விவரத்தைச் சேருங்கள்.
+    example:
+      en-IN: I handled the missed deadline by cutting the optional export feature. We delivered the core workflow on the revised date.
+      ta-IN: காலக்கெடுவைத் தவறவிட்டபோது விருப்பமான ஏற்றுமதி வசதியை நீக்கினேன். திருத்தப்பட்ட தேதியில் முக்கியச் செயல்பாட்டை வழங்கினோம்.
