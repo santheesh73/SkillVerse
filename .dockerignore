@@ -1,6 +1,11 @@
 .uv-cache
+.local-preview
+**/.pytest-run*
+**/test-results
+**/playwright-report
 **/.venv
 **/.env
+**/.env.*
 **/.env.local
 **/node_modules
 **/.next

@@ -27,13 +27,11 @@ class Settings(BaseSettings):
                 ("postgresql://", "postgresql+psycopg://")
             ):
                 raise ValueError("Production requires PostgreSQL")
-            if (
-                not self.sarvam_api_key
-                or not self.supabase_url
-                or not self.supabase_publishable_key
-            ):
-                raise ValueError(
-                    "Production requires Sarvam and Supabase configuration"
-                )
+            if not self.sarvam_api_key:
+                raise ValueError("Production requires Sarvam configuration")
+            if bool(self.supabase_url) != bool(self.supabase_publishable_key):
+                raise ValueError("Configure both Supabase settings or leave both unset")
+            if not self.enable_demo and not self.supabase_url:
+                raise ValueError("Configure Supabase when guest access is disabled")
             if "*" in self.allowed_origins:
                 raise ValueError("Production requires explicit allowed origins")
