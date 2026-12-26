@@ -4,7 +4,7 @@ import asyncio
 import base64
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Any, Literal
@@ -249,6 +249,47 @@ class SarvamClient:
 
     async def speak(self, text: str, language: str) -> str:
         return (await self.synthesis_result(text, language)).audio_base64
+
+    async def stream_speech(self, text: str, language: str) -> AsyncIterator[bytes]:
+        start = perf_counter()
+        first_byte_ms = None
+        try:
+            async with asyncio.timeout(self._timeout):
+                async with self._http.stream(
+                    "POST",
+                    "/text-to-speech/stream",
+                    json={
+                        "text": text,
+                        "language_code": language,
+                        "model": self._tts_model,
+                        "speaker": self._speaker,
+                        "output_audio_codec": "mp3",
+                    },
+                ) as response:
+                    response.raise_for_status()
+                    if (
+                        response.headers.get("content-type", "").split(";")[0]
+                        != "audio/mpeg"
+                    ):
+                        raise SarvamError(
+                            "Invalid streaming audio format", kind="invalid_response"
+                        )
+                    async for chunk in response.aiter_bytes():
+                        if first_byte_ms is None:
+                            first_byte_ms = round((perf_counter() - start) * 1000)
+                        yield chunk
+            if first_byte_ms is None:
+                raise SarvamError(
+                    "Sarvam returned no streaming audio", kind="invalid_response"
+                )
+        except (httpx.HTTPError, TimeoutError):
+            raise SarvamError("Sarvam streaming audio is unavailable") from None
+        finally:
+            logger.info(
+                "sarvam_speech_stream",
+                first_byte_ms=first_byte_ms,
+                elapsed_ms=round((perf_counter() - start) * 1000),
+            )
 
     async def synthesis_result(self, text: str, language: str) -> SynthesisResult:
         if not 1 <= len(text.strip()) <= 2500:

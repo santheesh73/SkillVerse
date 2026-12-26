@@ -24,7 +24,8 @@ async function record(page: Page, fixture: string, path: RegExp) {
   await page.getByRole("button", { name: "Start recording" }).click();
   await expect(page.getByRole("meter", { name: "Microphone input level" })).toBeVisible();
   await page.waitForFunction(() => window.skillverseClipEnded, null, { timeout: 25000 });
-  const sent = page.waitForResponse(response => path.test(response.url()) && response.request().method() === "POST");
+  const sent = page.waitForResponse(response =>
+    path.test(new URL(response.url()).pathname) && response.request().method() === "POST");
   const stop = page.getByRole("button", { name: "Stop and send recording" });
   await stop.evaluate(button => button.addEventListener("click", () => {
     window.skillverseStopAt = performance.now();
@@ -33,6 +34,12 @@ async function record(page: Page, fixture: string, path: RegExp) {
   const response = await sent;
   expect(response.ok(), await response.text()).toBe(true);
   expect(await page.evaluate(() => window.skillverseRecordingType)).toMatch(/^audio\/(webm|ogg)$/);
+  if (response.headers()["content-type"]?.startsWith("application/x-ndjson")) {
+    const events = (await response.text()).trim().split("\n").map(line => JSON.parse(line));
+    expect(events.some(event => event.mp3)).toBe(true);
+    expect(events.at(-1)?.done).toBe(true);
+    return { session: events[0].session, streamed: true };
+  }
   return response.json();
 }
 
@@ -84,7 +91,10 @@ for (const language of ["en-IN", "ta-IN"]) {
     for (const clip of clips.slice(0, 2)) {
       const playback = await page.evaluate(() => window.skillversePlaybackCount ?? 0);
       const turn = await record(page, clip, /\/sessions\/[^/]+\/voice-turn$/);
-      expect(turn.audio).toMatch(/^data:audio\/wav;base64,/);
+      const supportsMp3 = await page.evaluate(() =>
+        typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg"));
+      if (supportsMp3) expect(turn.streamed).toBe(true);
+      else expect(turn.audio).toMatch(/^data:audio\/wav;base64,/);
       expect(turn.session.turns.at(-2).text.length).toBeGreaterThan(12);
       await expect.poll(() => page.evaluate(() => window.skillversePlaybackCount ?? 0)).toBeGreaterThan(playback);
       const ms = await page.evaluate(() => (window.skillversePlaybackAt ?? 0) - (window.skillverseStopAt ?? 0));

@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import json
 import wave
 from collections import OrderedDict
 from contextlib import asynccontextmanager
@@ -21,7 +23,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import text
 
@@ -372,6 +374,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
         request_id: str = Form(min_length=1, max_length=128),
         identity: str = Depends(owner),
         learning: LearningService = Depends(service),
+        stream: bool = False,
     ):
         record = learning.get(identity, key)[1]
         if request_id in record["requests"]:
@@ -381,7 +384,32 @@ def create_app(config: Settings | None = None) -> FastAPI:
             transcript = await transcribe(identity, key, audio, learning)
         else:
             limit("provider", identity, 15)
-        return await learning.send_turn(identity, key, transcript, request_id)
+        provider = learning.session_provider(record)
+        if not stream or provider is None:
+            return await learning.send_turn(identity, key, transcript, request_id)
+        result = await learning.send_turn(
+            identity, key, transcript, request_id, synthesize=False
+        )
+
+        async def audio_events():
+            yield json.dumps({"session": result.session.model_dump(mode="json")}) + "\n"
+            try:
+                async for chunk in provider.stream_speech(
+                    result.session.turns[-1].text, result.session.practice_language
+                ):
+                    yield (
+                        json.dumps({"mp3": base64.b64encode(chunk).decode("ascii")})
+                        + "\n"
+                    )
+                yield '{"done":true}\n'
+            except SarvamError:
+                yield '{"warning":"The reply was saved. Use the play button to retry audio."}\n'
+
+        return StreamingResponse(
+            audio_events(),
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-store, no-transform"},
+        )
 
     @app.post(API + "/sessions/{key}/complete", response_model=Report)
     @app.post(API + "/sessions/{key}/evaluation/retry", response_model=Report)

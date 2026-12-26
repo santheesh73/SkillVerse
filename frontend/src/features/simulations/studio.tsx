@@ -6,9 +6,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Loading, Problem } from "@/components/common/status";
-import { answerForm, api, describeError, health, languages, post, Report, Session, SpeechResult, TurnResult } from "@/lib/api/client";
+import { answerForm, api, apiResponse, describeError, health, languages, post, Report, Session, SpeechResult, TurnResult } from "@/lib/api/client";
 import { preferenceKeys, usePreference } from "@/design-system/preferences";
 import { Answer, AnswerInput } from "@/features/voice/answer-input";
+import { playVoiceResponse, streamingAudioSupported } from "@/features/voice/stream-playback";
 import { usePlayback } from "@/features/voice/use-voice";
 
 type Submission = { answer: Answer; requestId: string };
@@ -32,9 +33,13 @@ export default function Studio({ sessionId, focusTurn }: { sessionId: string; fo
     onSuccess: result => { if (result.audio) playback.play(result.audio); },
   });
   const submit = useMutation({
-    mutationFn: ({ answer, requestId }: Submission) => "text" in answer
-      ? post<TurnResult>(`${path}/turns`, { text: answer.text, request_id: requestId })
-      : api<TurnResult>(`${path}/voice-turn`, answerForm(answer.audio, requestId)),
+    mutationFn: async ({ answer, requestId }: Submission) => {
+      if ("text" in answer) return post<TurnResult>(`${path}/turns`, { text: answer.text, request_id: requestId });
+      const options = answerForm(answer.audio, requestId);
+      if (!autoSpeak || !streamingAudioSupported()) return api<TurnResult>(`${path}/voice-turn`, options);
+      const response = await apiResponse(`${path}/voice-turn?stream=true`, options);
+      return playVoiceResponse(response, playback.play, next => client.setQueryData(sessionKey, next));
+    },
     onMutate: () => { playback.stop(); setWarning(""); },
     onSuccess: result => {
       client.setQueryData(sessionKey, result.session);

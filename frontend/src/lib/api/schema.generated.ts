@@ -1386,7 +1386,9 @@ export interface operations {
     };
     voice_turn_api_v1_sessions__key__voice_turn_post: {
         parameters: {
-            query?: never;
+            query?: {
+                stream?: boolean;
+            };
             header?: {
                 authorization?: string;
             };

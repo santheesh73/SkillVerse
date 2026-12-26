@@ -135,3 +135,51 @@ def test_voice_retry_reuses_transcript_after_restart(tmp_path):
         assert result.status_code == 200, result.text
         assert len(result.json()["session"]["turns"]) == 3
         assert sum(call[0] == "transcribe" for call in provider.calls) == 1
+
+
+def test_voice_stream_sends_saved_session_before_audio(tmp_path):
+    import json
+
+    app = create_app(
+        Settings(database_url=f"sqlite:///{tmp_path / 'stream.db'}", sarvam_api_key="")
+    )
+
+    class StreamingProvider(VoiceContractProvider):
+        async def stream_speech(self, text, language):
+            assert text == "What did you do to measure the outcome?"
+            assert language == "en-IN"
+            yield b"synthetic-mp3"
+
+    with TestClient(app) as client:
+        provider = StreamingProvider()
+        app.state.learning.provider = provider
+        token = client.post("/api/v1/demo").json()["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        session = client.post(
+            "/api/v1/sessions",
+            headers=headers,
+            json={
+                "scenario_id": "behavioral-interview",
+            },
+        ).json()
+        recording = BytesIO()
+        with wave.open(recording, "wb") as wav:
+            wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            wav.writeframes(b"\x00\x00" * 32)
+        path = f"/api/v1/sessions/{session['id']}"
+        payload = {"request_id": "streamed"}
+        files = {"audio": ("voice.wav", recording.getvalue(), "audio/wav")}
+        result = client.post(
+            f"{path}/voice-turn?stream=true", headers=headers, data=payload, files=files
+        )
+        assert result.headers["content-type"].startswith("application/x-ndjson")
+        session_event, audio_event, terminal = map(json.loads, result.text.splitlines())
+        assert len(session_event["session"]["turns"]) == 3
+        assert audio_event["mp3"]
+        assert terminal == {"done": True}
+        assert client.get(path, headers=headers).json() == session_event["session"]
+        duplicate = client.post(
+            f"{path}/voice-turn?stream=true", headers=headers, data=payload, files=files
+        )
+        assert duplicate.json()["session"] == session_event["session"]
+        assert provider.calls == [("transcribe", "audio/wav", "en-IN"), ("roleplay",)]

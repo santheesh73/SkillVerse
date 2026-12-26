@@ -142,7 +142,13 @@ class LearningService:
         return None
 
     async def send_turn(
-        self, owner: str, key: str, text: str, request_id: str
+        self,
+        owner: str,
+        key: str,
+        text: str,
+        request_id: str,
+        *,
+        synthesize: bool = True,
     ) -> TurnResult:
         revision, record = self.get(owner, key)
         session = record["session"]
@@ -194,6 +200,8 @@ class LearningService:
         session["turns"] = [*turns, self.turn("character", reply)]
         record["requests"][request_id] = session["turns"][-1]["id"]
         self.save(owner, key, revision, record)
+        if not synthesize:
+            return TurnResult(session=session)
         try:
             audio = await self.audio(reply, language) if provider else None
         except SarvamError:

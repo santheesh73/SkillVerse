@@ -187,6 +187,7 @@ export function usePlayback() {
     if (audio) {
       current.current = null;
       audio.pause();
+      if (audio.src.startsWith("blob:")) URL.revokeObjectURL(audio.src);
       audio.removeAttribute("src");
     }
     cancelAnimationFrame(frame.current);
@@ -195,7 +196,9 @@ export function usePlayback() {
   }, []);
   useEffect(() => () => {
     cancelAnimationFrame(frame.current);
-    current.current?.pause();
+    const audio = current.current;
+    audio?.pause();
+    if (audio?.src.startsWith("blob:")) URL.revokeObjectURL(audio.src);
     current.current = null;
   }, []);
   function play(url: string) {

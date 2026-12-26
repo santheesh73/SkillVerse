@@ -29,7 +29,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
+async function fetchResponse(path: string, options: RequestInit = {}, token?: string): Promise<Response> {
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -44,8 +44,12 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
     const message = body?.detail?.message ?? body?.detail ?? body?.message ?? body?.error?.message;
     throw new ApiError(typeof message === "string" ? message : "This request didn’t finish. Try again.", response.status);
   }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  return response;
+}
+
+async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
+  const response = await fetchResponse(path, options, token);
+  return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 
 function demoToken() {
@@ -60,16 +64,25 @@ function demoToken() {
   return tokenRequest;
 }
 
-export async function api<T>(path: string, options: RequestInit = {}) {
+async function authenticated<T>(
+  send: (path: string, options: RequestInit, token: string) => Promise<T>,
+  path: string,
+  options: RequestInit,
+) {
   const token = await demoToken();
   try {
-    return await request<T>(path, options, token);
+    return await send(path, options, token);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     if (localStorage.getItem(tokenKey) === token) localStorage.removeItem(tokenKey);
-    return request<T>(path, options, await demoToken());
+    return send(path, options, await demoToken());
   }
 }
+
+export const api = <T>(path: string, options: RequestInit = {}) =>
+  authenticated(request<T>, path, options);
+export const apiResponse = (path: string, options: RequestInit) =>
+  authenticated(fetchResponse, path, options);
 
 export const health = () => request<Schema["HealthView"]>("/health");
 export const post = <T>(path: string, body?: object) => api<T>(path, {

@@ -627,6 +627,16 @@
             }
           },
           {
+            "name": "stream",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Stream"
+            }
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
