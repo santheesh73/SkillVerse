@@ -46,6 +46,38 @@ class ProviderAssessment(BaseModel):
     competencies: list[ProviderJudgment] = Field(max_length=24)
 
 
+class SarvamJudgment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    score: Score | None
+    turn_id: str
+    quote: str
+    evidence_quality: Literal["partial", "strong", "none"]
+    feedback: str = Field(min_length=1, max_length=1100)
+    example: str = Field(max_length=1100)
+
+    def to_judgment(self) -> ProviderJudgment:
+        return ProviderJudgment(
+            id=self.id,
+            score=self.score,
+            evidence=Evidence(turn_id=self.turn_id, quote=self.quote)
+            if self.turn_id or self.quote
+            else None,
+            evidence_quality=None
+            if self.evidence_quality == "none"
+            else self.evidence_quality,
+            feedback=self.feedback,
+            example=self.example,
+        )
+
+
+class SarvamAssessment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    competencies: list[SarvamJudgment] = Field(max_length=24)
+
+
 class CompetencyResult(BaseModel):
     id: str
     title: str
@@ -154,45 +186,88 @@ async def assess(
     contexts = _turn_context(transcript)
     ids = [target_id] if target_id is not None else scenario.competency_ids
     if provider is None:
-        assessment = _demo_assessment(pack, ids, contexts, coaching_language)
-    else:
-        system = (
-            f"{pack.prompts.evaluation}\n"
-            f"Scenario: {scenario.title}. Rubric: {pack.rubric.version}. "
-            f"Coaching language: {coaching_language}. "
-            f"Practice language: {practice_language or 'unspecified'}. "
-            f"The retry question is a follow-up: {is_replay_followup}. "
-            "Return one competency judgment per supplied rubric ID. "
-            "Unassessed judgments use null score, evidence and evidence_quality. "
-            "A strong reference explicitly demonstrates the anchor; a partial reference supports it with limited detail.\n"
-            + json.dumps(
-                {key: pack.rubric.criteria[key].anchors for key in ids},
-                ensure_ascii=False,
-            )
+        return _build_report(
+            pack,
+            ids,
+            _demo_assessment(pack, ids, contexts, coaching_language),
+            contexts,
+            coaching_language,
+            False,
+            is_replay_followup,
         )
+
+    system = (
+        f"{pack.prompts.evaluation}\n"
+        f"Scenario: {scenario.title}. Rubric: {pack.rubric.version}. "
+        f"Coaching language: {coaching_language}. "
+        f"Practice language: {practice_language or 'unspecified'}. "
+        f"Assessment scope: {'a single replay' if target_id else 'the full interview'}. "
+        "For active listening, use turns marked follow_up=true. "
+        "Return one competency judgment per supplied rubric ID. "
+        "For a numeric score provide a learner turn_id and a short, exactly copied quote "
+        "from that turn. Do not translate, normalize, or join pieces of the quote. "
+        "For unassessed judgments return a null score, empty turn_id and quote, "
+        "and evidence_quality='none'. "
+        "Return compact JSON. Limit each feedback and hypothetical example to one sentence. "
+        "A strong reference explicitly demonstrates the anchor; a partial reference supports it with limited detail.\n"
+        + json.dumps(
+            {key: pack.rubric.criteria[key].anchors for key in ids},
+            ensure_ascii=False,
+        )
+    )
+    evidence_turns = [
+        {
+            "turn_id": str(index),
+            "question": question.text,
+            "learner_answer": learner.text,
+            "follow_up": follow_up or is_replay_followup,
+        }
+        for index, (question, learner, follow_up) in enumerate(
+            contexts.values(), start=1
+        )
+    ]
+    turn_ids = {
+        item["turn_id"]: original_id
+        for item, original_id in zip(evidence_turns, contexts, strict=True)
+    }
+    for attempt in range(2):
+        instructions = system
+        if attempt:
+            instructions += "\nThe previous assessment failed validation. Check every score, evidence reference, and exact quote before responding."
         response = await provider.complete(
             [
-                {"role": "system", "content": system},
+                {"role": "system", "content": instructions},
                 {
                     "role": "user",
-                    "content": json.dumps(
-                        [turn.model_dump() for turn in transcript], ensure_ascii=False
-                    ),
+                    "content": json.dumps(evidence_turns, ensure_ascii=False),
                 },
             ],
-            schema=ProviderAssessment.model_json_schema(),
-            max_tokens=2500,
+            schema=SarvamAssessment.model_json_schema(),
+            max_tokens=1000 if target_id else 2200,
         )
-        assessment = ProviderAssessment.model_validate_json(response)
-    return _build_report(
-        pack,
-        ids,
-        assessment,
-        contexts,
-        coaching_language,
-        provider is not None,
-        is_replay_followup,
-    )
+        try:
+            payload = SarvamAssessment.model_validate_json(response)
+            assessment = ProviderAssessment(
+                competencies=[
+                    item.model_copy(
+                        update={"turn_id": turn_ids.get(item.turn_id, item.turn_id)}
+                    ).to_judgment()
+                    for item in payload.competencies
+                ]
+            )
+            return _build_report(
+                pack,
+                ids,
+                assessment,
+                contexts,
+                coaching_language,
+                True,
+                is_replay_followup,
+            )
+        except ValueError:
+            if attempt:
+                raise
+    raise RuntimeError("Assessment attempt limit reached")
 
 
 def _build_report(

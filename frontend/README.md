@@ -23,3 +23,22 @@ The browser needs a secure context or localhost for microphone access. The user 
 ## Design
 
 The theme uses neutral panels, indigo primary actions and teal for microphone and language states. Design tokens live in `src/app/globals.css`. Typography uses the system UI stack, with a tighter heading rhythm and a more spacious reading line height. Navigation, recording and playback controls include keyboard-accessible alternatives. The input meter reflects measured microphone activity and short CSS transitions respect reduced-motion preferences.
+
+## Live voice regression checks
+
+From backend, run the credentialed API smoke test after configuring SARVAM_API_KEY.
+
+```powershell
+uv run python -c "import runpy; runpy.run_path('../scripts/validation/sarvam_live_journey.py', run_name='__main__')"
+uv run python -c "import runpy; runpy.run_path('../scripts/validation/sarvam_live_journey.py', run_name='__main__')" --fixtures ../.local-preview/live-fixtures.json
+```
+
+Create the ignored .local-preview directory before exporting browser fixtures. The fixture command writes synthetic English and Tamil audio. Run a local frontend against the keyed API, then run the opt-in browser checks from frontend.
+
+```powershell
+$env:SKILLVERSE_E2E_URL = 'http://127.0.0.1:3001'
+$env:SKILLVERSE_LIVE_FIXTURES = (Resolve-Path '../.local-preview/live-fixtures.json').Path
+pnpm test:e2e tests/e2e/live-voice.spec.ts
+```
+
+The browser test supplies a virtual microphone with the synthetic clips. It exercises MediaRecorder, WAV conversion, real Sarvam calls, audio playback, assessment, and voice replay.

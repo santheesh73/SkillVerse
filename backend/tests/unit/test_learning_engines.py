@@ -44,10 +44,9 @@ def _judgment(competency_id, score=None, quote=None, strength="strong"):
     return {
         "id": competency_id,
         "score": score,
-        "evidence": {"turn_id": "learner-1", "quote": quote}
-        if quote is not None
-        else None,
-        "evidence_quality": strength if quote is not None else None,
+        "turn_id": "1" if quote is not None else "",
+        "quote": quote if quote is not None else "",
+        "evidence_quality": strength if quote is not None else "none",
         "feedback": "விளக்கம்",
         "example": "எடுத்துக்காட்டு",
     }
@@ -172,3 +171,34 @@ async def test_negotiation_content_drives_the_same_engine(packs):
         report.retry.exercise
         == pack.rubric.criteria["conditional_trade"].exercise["ta-IN"]
     )
+
+
+@pytest.mark.asyncio
+async def test_retries_missing_evidence_without_accepting_an_unsupported_score(pack):
+    scenario = pack.scenarios["behavioral-interview"]
+    answer = "I reviewed the release."
+    missing = _judgment("answer_structure", 75)
+    corrected = _judgment("answer_structure", 25, answer)
+
+    class CorrectingProvider:
+        def __init__(self):
+            self.responses = iter((missing, corrected))
+            self.instructions = []
+
+        async def complete(self, messages, **kwargs):
+            self.instructions.append(messages[0]["content"])
+            return json.dumps({"competencies": [next(self.responses)]})
+
+    provider = CorrectingProvider()
+    report = await assess(
+        provider,
+        pack,
+        scenario,
+        _transcript(scenario, answer),
+        "en-IN",
+        target_id="answer_structure",
+    )
+    assert len(provider.instructions) == 2
+    assert "failed validation" in provider.instructions[-1]
+    assert report.overall == 25
+    assert report.competencies[0].evidence[0].turn_id == "learner-1"

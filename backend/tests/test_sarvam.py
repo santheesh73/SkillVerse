@@ -112,3 +112,44 @@ async def test_retries_gateway_failure_but_keeps_quota_failure_sanitized():
         assert error.value.status_code == 402
     finally:
         await client.close()
+
+
+async def test_truncated_structured_chat_retries_in_json_mode():
+    schema = {"type": "object", "properties": {"feedback": {"type": "string"}}}
+    modes = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        mode = payload["response_format"]["type"]
+        modes.append(mode)
+        if mode == "json_schema":
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"finish_reason": "length", "message": {"content": "{    "}}
+                    ],
+                },
+            )
+        assert json.dumps(schema) in payload["messages"][0]["content"]
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": '{"feedback":"தொடருங்கள்"}'},
+                    }
+                ],
+            },
+        )
+
+    client = SarvamClient("fixture-key", transport=httpx.MockTransport(handler))
+    try:
+        response = await client.complete(
+            [{"role": "user", "content": "Evaluate"}], schema=schema
+        )
+        assert json.loads(response) == {"feedback": "தொடருங்கள்"}
+        assert modes == ["json_schema", "json_object"]
+    finally:
+        await client.close()

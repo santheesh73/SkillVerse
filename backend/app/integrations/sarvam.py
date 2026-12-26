@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import json
 from collections.abc import Mapping, Sequence
 from time import perf_counter
 from typing import Any
@@ -171,15 +172,36 @@ class SarvamClient:
                     "strict": True,
                 },
             }
-        result = await self._post("/v2/chat/completions", json=request)
-        try:
-            choice = result["choices"][0]
-            content = choice["message"]["content"]
-        except (KeyError, IndexError, TypeError):
-            raise SarvamError("Sarvam returned an invalid chat response") from None
+        choice = self._chat_choice(
+            await self._post("/v2/chat/completions", json=request)
+        )
+        if choice.get("finish_reason") == "length" and schema is not None:
+            logger.info("sarvam_json_mode_retry", reason="structured_output_truncated")
+            request["response_format"] = {"type": "json_object"}
+            request["messages"].insert(
+                0,
+                {
+                    "role": "system",
+                    "content": "Return one compact JSON object matching this schema: "
+                    + json.dumps(schema),
+                },
+            )
+            choice = self._chat_choice(
+                await self._post("/v2/chat/completions", json=request)
+            )
         if choice.get("finish_reason") == "length":
             raise SarvamError("Sarvam stopped before completing the response")
-        return self._text(content, "chat content")
+        return self._text(choice["message"].get("content"), "chat content")
+
+    @staticmethod
+    def _chat_choice(result: dict[str, Any]) -> dict[str, Any]:
+        try:
+            choice = result["choices"][0]
+            if isinstance(choice, dict) and isinstance(choice["message"], dict):
+                return choice
+        except (KeyError, IndexError, TypeError):
+            pass
+        raise SarvamError("Sarvam returned an invalid chat response")
 
     async def translate(self, text: str, source: str, target: str) -> str:
         if not 1 <= len(text.strip()) <= 1000:
