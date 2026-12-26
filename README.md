@@ -4,6 +4,10 @@ Speak. Simulate. Improve. Master.
 
 SkillVerse is a Learn a New Skill hackathon project. Interview Arena lets learners rehearse realistic questions in English or Tamil, read evidence-linked coaching, and retry one answer against the original rubric.
 
+## Try SkillVerse
+
+[Open the live app](https://web-production-5a1bf217.up.railway.app) and choose Interview Arena. The public deployment supports English and Tamil practice, coaching, and voice replay.
+
 ## Run locally
 
 Install Node.js, pnpm, Python 3.12 or newer, and uv. Start the API and web app in separate terminals.
